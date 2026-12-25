@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Home Assistant dashboard card that shows snow and rain for each of the past days, and the forecast for each. It is a Lit web component in TypeScript, and it is only a card: there is no Home Assistant integration and no Python code. The browser gets the data from free weather services that need no account and no key.
 
-The card is a stub: it registers itself and shows a note. Its weather sources are not chosen yet, so it has no data code.
+The card draws its chart from its `readings` property, but nothing sets that property yet, because the weather sources are not chosen. On a dashboard, it still shows a note.
 
 ## Build and Test Commands
 
@@ -27,7 +27,7 @@ npm run build
 npx vitest run test/precipitation-card.test.ts
 
 # Run the tests whose name contains a text
-npx vitest run -t "tells the dashboard its size"
+npx vitest run -t "tells the dashboard the height"
 ```
 
 - Use `npx vitest run` for a single run: `npm test` waits for file changes in a terminal.
@@ -38,6 +38,10 @@ npx vitest run -t "tells the dashboard its size"
 
 - **Entry point and card.** `src/ha-precipitation-card.ts` registers the element and its card picker entry, and `src/precipitation-card.ts` is the element. Keep them apart, so that a test can load the card without registering it.
 - **One file.** Home Assistant loads only `dist/ha-precipitation-card.js`, so esbuild puts Lit into it, and `scripts/build.js` fails when the file still imports something. The Marketplace finds the file by its name, which must be the name of the repository.
+- **From weather to chart.** `Readings` in `src/precipitation.ts` is the only form of weather data that the card knows, whichever service it comes from. `src/daily-totals.ts` turns it into days, `src/card-view.ts` turns the days into texts and bar sizes, and `src/chart-template.ts` and the element only draw them.
+- **Unknown amounts.** An amount that nobody reported is `null`, never 0, and the card shows it as unknown.
+- **Units.** Amounts are in mm of water, cm of snow, and °C everywhere. Only `AmountFormat` in `src/units.ts` converts them, for display.
+- **Sample data.** `test/sample-readings.ts` has invented weather. Keep it out of `src`, so that no dashboard can show it.
 - **Card type.** Dashboards use `custom:ha-precipitation-card`, but the `type` in `window.customCards` has no `custom:`, because Home Assistant adds it. Review bots report this as a mistake; it is not one.
 - **Home Assistant types.** Home Assistant publishes no package with its dashboard types, so `src/home-assistant.ts` declares the few that the card uses.
 - **Reactive properties.** Declare them with `static properties` and `declare` fields. With the ES2022 target, an ordinary class field hides the property that Lit creates, and the card does not update.

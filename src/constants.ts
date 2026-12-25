@@ -37,6 +37,31 @@ export const TEXT = {
   unknownLabel: "?",
   estimatePrefix: "~",
   panelTitle: (name: string, unit: string) => `${name} (${unit})`,
+  keyFell: "Fell",
+  keyForecast: "Forecast",
+  keyEstimated: "~ Estimated",
+  chart: "Precipitation by day",
+  dayLabel: (title: string, amounts: readonly string[]) =>
+    `${[title, ...amounts].join(". ")}.`,
+  amountLabel: (name: string, amount: string) => `${name}: ${amount}`,
+  today: (date: string) => `Today, ${date}`,
+  unknown: "unknown",
+  measured: (amount: string) => `${amount} (measured)`,
+  estimated: (amount: string) => `${amount} (estimated)`,
+  soFar: (amount: string) => `${amount} so far`,
+  forecast: (amount: string) => `${amount} forecast`,
+  lastDays: "Last 7 days",
+  nextDays: "Next 3 days",
+  weeklyTarget: "Weekly target",
+  atLeast: (amount: string) => `at least ${amount}`,
+  waterTitle: "Water for plants (rain and melted snow)",
+  targetReached: "Enough water: the last 7 days reached the target.",
+  targetReachedByForecast: "Enough water, if the forecast is right.",
+  targetShort: (amount: string) =>
+    `${amount} short of the target, even with the forecast.`,
+  targetUnknown: (days: number) =>
+    "Cannot compare with the target: the water of " +
+    `${String(days)} ${days === 1 ? "day" : "days"} is unknown.`,
   invalidConfig: "The card configuration must be a set of options.",
   notWholeNumber: (option: string, max: number) =>
     `${option} must be a whole number from 0 to ${String(max)}.`,
