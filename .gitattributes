@@ -1,0 +1,8 @@
+# Line endings: every text file uses LF in the repository and on disk, so the
+# formatter gives the same result on Windows and on the Linux build server.
+* text=auto eol=lf
+
+# Pictures are never converted.
+*.png binary
+*.gif binary
+*.jpg binary

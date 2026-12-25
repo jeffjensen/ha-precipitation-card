@@ -1,0 +1,16 @@
+# Editor basics for every file type. Prettier also reads these values, so they
+# are set only here.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+max_line_length = 80
+trim_trailing_whitespace = true
+
+[*.adoc]
+# AsciiDoc keeps one sentence or list item on each line.
+max_line_length = off

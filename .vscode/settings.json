@@ -1,0 +1,10 @@
+// VS Code settings for this project: format each file on save.
+{
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "files.eol": "\n",
+  "[asciidoc]": {
+    // Prettier does not support AsciiDoc.
+    "editor.formatOnSave": false
+  }
+}
