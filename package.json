@@ -10,13 +10,41 @@
   },
   "type": "module",
   "engines": {
-    "node": "^22.22.2 || >=24.15.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "build": "node scripts/build.js",
+    "check": "run-p --print-label --continue-on-error check:* build",
+    "check:docs": "node scripts/check-docs.js",
+    "check:format": "prettier --check .",
+    "check:lint": "eslint --max-warnings 0 .",
+    "check:spelling": "cspell lint --no-progress --dot \"**\"",
+    "check:tests": "vitest run --coverage",
+    "check:types": "run-p --print-label check-types:*",
+    "check-types:card": "tsc --project tsconfig.json",
+    "check-types:tools": "tsc --project scripts/tsconfig.json",
+    "format": "run-s format:*",
+    "format:docs": "node scripts/check-docs.js --write",
+    "format:files": "prettier --write .",
+    "test": "vitest"
   },
   "devDependencies": {
-    "prettier": "3.10.3"
+    "@asciidoctor/core": "4.4.0",
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.8",
+    "@vitest/coverage-v8": "5.1.2",
+    "cspell": "10.7.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-lit": "2.4.0",
+    "happy-dom": "21.0.4",
+    "npm-run-all2": "9.1.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "lit": "3.3.3"
   }
 }

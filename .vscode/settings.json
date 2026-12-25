@@ -1,7 +1,14 @@
-// VS Code settings for this project: format each file on save.
+// VS Code settings for this project: on each save, format the file
+// and fix what ESLint can fix.
 {
   "editor.formatOnSave": true,
   "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+  // Use the TypeScript version of the project, not the one in VS Code.
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "js/ts.tsdk.promptToUseWorkspaceVersion": true,
   "files.eol": "\n",
   "[asciidoc]": {
     // Prettier does not support AsciiDoc.

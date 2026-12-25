@@ -1,0 +1,48 @@
+= Develop the card
+
+How to set up a computer, run the checks, and build the card.
+
+== Set up
+
+. Install https://nodejs.org/[Node.js] 22.22.2 or later in version 22.
+Later versions that also work are 24.15 or later in version 24, and 26 or later.
+. Clone the repository to a local folder.
+A folder that a cloud drive synchronizes, such as Google Drive, is slow and can lock files.
+. Run `npm ci` in that folder to install the tools.
+. Optional: open the folder in VS Code, and accept the extensions that it recommends.
+On each save, VS Code then formats the file and fixes what it can.
+It does not format AsciiDoc files, so use `npm run format` for those.
+
+== Run the checks
+
+`npm run check` runs everything.
+The checks run at the same time, and every line starts with the name of its check.
+
+[cols="1,2"]
+|===
+|Command |What it does
+
+|`npm run check` |Runs every check below, and builds the card.
+|`npm run check:format` |Checks the format of every file except AsciiDoc.
+|`npm run check:docs` |Checks the format of the AsciiDoc files, and that they convert without a warning.
+|`npm run check:lint` |Looks for likely mistakes in the code.
+|`npm run check:types` |Checks the TypeScript types.
+|`npm run check:spelling` |Checks the spelling.
+Add a correct word that it does not know to `cspell.config.yaml`.
+|`npm run check:tests` |Runs the tests, and fails if they cover less than 95% of the card's code and the AsciiDoc formatter.
+The build script and the documentation check have no tests of their own, because the other commands run them.
+|===
+
+To fix the format of every file, run `npm run format`.
+
+== Run the tests
+
+* `npm test` runs the tests again after each save.
+* `npm run check:tests` runs them once and measures the coverage.
+Open `coverage/index.html` to see which lines have no test.
+
+== Build
+
+`npm run build` creates `dist/ha-precipitation-card.js`.
+This one file is the whole card.
+The build fails if the file needs any other file.
