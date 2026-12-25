@@ -18,6 +18,7 @@ words:
   - loglinkregex
   - logregex
   - lovelace
+  - nvmrc
   - outfile
   - runem
   - tseslint
