@@ -23,6 +23,73 @@ export interface CustomCardEntry {
   readonly documentationURL: string;
 }
 
+/** The element that edits one option. Each has its own settings. */
+export type FormSelector =
+  | { readonly boolean: Readonly<Record<string, never>> }
+  | { readonly location: Readonly<Record<string, never>> }
+  | {
+      readonly number: {
+        readonly min?: number;
+        readonly max?: number;
+        readonly step?: number | "any";
+        readonly mode?: "box" | "slider";
+        readonly validation_message?: string;
+      };
+    }
+  | {
+      readonly select: {
+        readonly mode: "dropdown" | "list";
+        readonly options: readonly {
+          readonly value: string;
+          readonly label: string;
+        }[];
+      };
+    };
+
+/** Compares the value of another field of the form. */
+export interface FieldCondition {
+  readonly field: string;
+  readonly operator: "exists" | "not_eq";
+  readonly value?: boolean;
+}
+
+export type FormCondition =
+  | FieldCondition
+  | {
+      readonly condition: "or";
+      readonly conditions: readonly FieldCondition[];
+    };
+
+/** One option in the form of the card's editor. */
+export interface FormField {
+  readonly name: string;
+  readonly selector: FormSelector;
+  /** The value to show for an option that the configuration does not have. */
+  readonly default?: boolean | number;
+  /** The form shows the field only when every condition holds. */
+  readonly visible?: readonly FormCondition[];
+}
+
+/** Fields that belong together. */
+export interface FormSection {
+  readonly name: string;
+  readonly type: "expandable" | "grid";
+  /** Keeps the values at the top of the configuration. */
+  readonly flatten: true;
+  readonly schema: readonly FormField[];
+}
+
+/** The description from which Home Assistant creates the card's editor. */
+export interface ConfigForm {
+  readonly schema: readonly (FormField | FormSection)[];
+  readonly computeLabel: (item: {
+    readonly name: string;
+  }) => string | undefined;
+  readonly computeHelper: (item: {
+    readonly name: string;
+  }) => string | undefined;
+}
+
 /** How the user reads text and numbers, from their Home Assistant profile. */
 export interface FrontendLocale {
   readonly language: string;

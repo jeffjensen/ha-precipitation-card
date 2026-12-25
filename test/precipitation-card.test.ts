@@ -128,6 +128,15 @@ describe("PrecipitationCard without weather data", () => {
   );
 });
 
+describe("PrecipitationCard editor", () => {
+  it("gives Home Assistant the form and the first options", () => {
+    const fields = PrecipitationCard.getConfigForm().schema;
+
+    expect(fields.length).toBeGreaterThan(0);
+    expect(PrecipitationCard.getStubConfig()).toEqual({ units: "auto" });
+  });
+});
+
 describe("PrecipitationCard size", () => {
   it.each([
     ["everything", {}, 10],
