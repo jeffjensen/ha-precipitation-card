@@ -15,6 +15,9 @@ customElements.define("test-precipitation-card", PrecipitationCard);
 
 const CONFIG: CardConfig = { type: "custom:ha-precipitation-card" };
 
+/** The kind and the unit of a panel, without the rest of its title. */
+const PANEL_NAME = ".panel-title span:first-child";
+
 function createHass(
   unit: string,
   language = "en",
@@ -261,15 +264,9 @@ describe("PrecipitationCard chart", () => {
     const metric = await showCard({ hass: createHass("mm") });
     const override = await showCard({ options: { units: "metric" } });
 
-    expect(textsOf(imperial, ".panel-title")).toEqual([
-      "Snow (in)",
-      "Rain (in)",
-    ]);
-    expect(textsOf(metric, ".panel-title")).toEqual(["Snow (cm)", "Rain (mm)"]);
-    expect(textsOf(override, ".panel-title")).toEqual([
-      "Snow (cm)",
-      "Rain (mm)",
-    ]);
+    expect(textsOf(imperial, PANEL_NAME)).toEqual(["Snow (in)", "Rain (in)"]);
+    expect(textsOf(metric, PANEL_NAME)).toEqual(["Snow (cm)", "Rain (mm)"]);
+    expect(textsOf(override, PANEL_NAME)).toEqual(["Snow (cm)", "Rain (mm)"]);
   });
 
   it.each([
@@ -288,7 +285,7 @@ describe("PrecipitationCard chart", () => {
   it("can leave out the snow", async () => {
     const card = await showCard({ options: { show_snow: false } });
 
-    expect(textsOf(card, ".panel-title")).toEqual(["Rain (in)"]);
+    expect(textsOf(card, PANEL_NAME)).toEqual(["Rain (in)"]);
     expect(findAll(card, ".readout .snow")).toHaveLength(0);
     expect(findAll(card, ".watering")).toHaveLength(1);
     expect(textsOf(card, ".key")).toEqual(["Fell", "Forecast"]);
@@ -299,10 +296,59 @@ describe("PrecipitationCard chart", () => {
     );
   });
 
+  it("shows below each bar what it would be as the other kind", async () => {
+    const card = await showCard();
+
+    const belowBars = (dayOfMonth: string) =>
+      [...findDay(card, dayOfMonth).querySelectorAll(".equivalent")].map(
+        (element) => element.textContent.trim(),
+      );
+    expect(textsOf(card, ".equivalent-title")).toEqual([
+      "below: as rain (in)",
+      "below: as snow (in)",
+    ]);
+    // 12 mm of water in 14 cm of snow, and 8 mm of rain.
+    expect(belowBars("18")).toEqual(["0.47", ""]);
+    expect(belowBars("22")).toEqual(["", "3.1"]);
+    expect(textsOf(card, ".equivalent .largest")).toEqual(["0.47", "5.0"]);
+  });
+
+  it("marks a number below a bar that needs a wide column", async () => {
+    const observedHours = SAMPLE_READINGS.observedHours.map((hour) => ({
+      ...hour,
+      waterMm: 0.002,
+      temperatureC: -5,
+    }));
+    const card = await showCard({
+      readings: {
+        ...SAMPLE_READINGS,
+        observedHours,
+        measuredSnowCm: new Map(),
+      },
+    });
+
+    const wide = textsOf(card, ".equivalent .wide");
+    expect(wide.length).toBeGreaterThan(0);
+    expect(wide.every((label) => label === "<0.01")).toBe(true);
+  });
+
+  it.each(["show_snow", "show_rain", "show_equivalents"])(
+    "does not show the other kind when %s is off",
+    async (option) => {
+      const card = await showCard({ options: { [option]: false } });
+
+      expect(findAll(card, ".equivalent-title")).toHaveLength(0);
+      expect(findAll(card, ".equivalent")).toHaveLength(0);
+      const label = findDay(card, "18").getAttribute("aria-label");
+      expect(label).not.toMatch(/As (rain|snow)/);
+      expect(findAll(card, ".as-other")).toHaveLength(0);
+    },
+  );
+
   it("can leave out the watering summary and keep the rain", async () => {
     const card = await showCard({ options: { show_watering: false } });
 
-    expect(textsOf(card, ".panel-title")).toEqual(["Snow (in)", "Rain (in)"]);
+    expect(textsOf(card, PANEL_NAME)).toEqual(["Snow (in)", "Rain (in)"]);
     expect(findAll(card, ".readout .rain")).toHaveLength(1);
     expect(findAll(card, ".watering")).toHaveLength(0);
   });
@@ -310,7 +356,7 @@ describe("PrecipitationCard chart", () => {
   it("can leave out the rain and keep the watering summary", async () => {
     const card = await showCard({ options: { show_rain: false } });
 
-    expect(textsOf(card, ".panel-title")).toEqual(["Snow (in)"]);
+    expect(textsOf(card, PANEL_NAME)).toEqual(["Snow (in)"]);
     expect(findAll(card, ".readout .rain")).toHaveLength(0);
     // The summary counts the rain, although the chart does not show it.
     expect(textsOf(card, ".fact").at(0)).toBe("Last 7 days 0.95 in");
@@ -342,7 +388,7 @@ describe("PrecipitationCard details", () => {
 
     expect(textsOf(card, ".readout .title")).toEqual(["Today, Fri, Dec 25"]);
     expect(textsOf(card, ".readout .snow")).toEqual([
-      "Snow 1.4 in so far (estimated), 2.5 in forecast",
+      "Snow 1.4 in so far (estimated), 2.5 in forecast As rain: 0.28 in",
     ]);
   });
 
@@ -352,13 +398,26 @@ describe("PrecipitationCard details", () => {
     findDay(card, "18").dispatchEvent(pointerEvent("pointerenter", "mouse"));
     await card.updateComplete;
     expect(textsOf(card, ".readout")).toEqual([
-      "Fri, Dec 18 Snow 5.5 in (measured) Rain 0 in",
+      "Fri, Dec 18 Snow 5.5 in (measured) As rain: 0.47 in Rain 0 in",
     ]);
     expect(textsOf(card, ".day.selected .day-of-month")).toEqual(["18"]);
 
     findChart(card).dispatchEvent(pointerEvent("pointerleave", "mouse"));
     await card.updateComplete;
     expect(textsOf(card, ".readout .title")).toEqual(["Today, Fri, Dec 25"]);
+  });
+
+  it("keeps room for the text of today while it describes another day", async () => {
+    const card = await showCard();
+    const today = textsOf(card, ".readout");
+
+    findDay(card, "18").click();
+    await card.updateComplete;
+
+    expect(textsOf(card, ".readout")).not.toEqual(today);
+    expect(textsOf(card, ".room-for-today")).toEqual(today);
+    const room = findAll(card, ".room-for-today").at(0);
+    expect(room?.getAttribute("aria-hidden")).toBe("true");
   });
 
   it("describes the day that the user taps", async () => {
@@ -514,7 +573,7 @@ describe("PrecipitationCard details", () => {
     ]);
     const label = findDay(card, "18").getAttribute("aria-label");
     expect(label?.replaceAll("\u00a0", " ")).toBe(
-      "Fri, Dec 18. Snow: 5.5 in (measured). Rain: 0 in.",
+      "Fri, Dec 18. Snow: 5.5 in (measured). As rain: 0.47 in. Rain: 0 in.",
     );
   });
 });
@@ -531,7 +590,7 @@ describe("PrecipitationCard updates", () => {
 
     card.hass = createHass("mm");
     await card.updateComplete;
-    expect(textsOf(card, ".panel-title").at(0)).toBe("Snow (cm)");
+    expect(textsOf(card, PANEL_NAME).at(0)).toBe("Snow (cm)");
 
     card.hass = createHass("mm", "de");
     await card.updateComplete;

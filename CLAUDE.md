@@ -41,6 +41,7 @@ npx vitest run -t "tells the dashboard the height"
 - **From weather to chart.** `Readings` in `src/precipitation.ts` is the only form of weather data that the card knows, whichever service it comes from. `src/daily-totals.ts` turns it into days, `src/card-view.ts` turns the days into texts and bar sizes, and `src/chart-template.ts` and the element only draw them.
 - **Options and editor.** `src/config.ts` checks the options, and `src/card-editor.ts` describes the form from which Home Assistant creates the editor. The form has no `assertConfig`: when that throws, Home Assistant closes the form and shows the code editor. The card's own `setConfig` reports a wrong value in the preview instead.
 - **Unknown amounts.** An amount that nobody reported is `null`, never 0, and the card shows it as unknown.
+- **Snow as rain, and rain as snow.** The two directions differ on purpose. Snow counts as the water that is not rain, so that both add up to the water of the watering summary. Rain counts as snow ten times as deep, because it is too warm for a ratio by temperature.
 - **Units.** Amounts are in mm of water, cm of snow, and °C everywhere. Only `AmountFormat` in `src/units.ts` converts them, for display.
 - **Sample data.** `test/sample-readings.ts` has invented weather. Keep it out of `src`, so that no dashboard can show it.
 - **Card type.** Dashboards use `custom:ha-precipitation-card`, but the `type` in `window.customCards` has no `custom:`, because Home Assistant adds it. Review bots report this as a mistake; it is not one.

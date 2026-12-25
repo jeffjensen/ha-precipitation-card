@@ -23,6 +23,7 @@ export const OPTION = {
   daysAhead: "days_ahead",
   showSnow: "show_snow",
   showRain: "show_rain",
+  showEquivalents: "show_equivalents",
   showWatering: "show_watering",
   units: "units",
   weeklyTarget: "weekly_target",
@@ -38,6 +39,7 @@ export const EDITOR_TEXT = {
     [OPTION.daysAhead]: "Days of forecast",
     [OPTION.showSnow]: "Show snow",
     [OPTION.showRain]: "Show rain",
+    [OPTION.showEquivalents]: "Show snow as rain, and rain as snow",
     [OPTION.showWatering]: "Show the summary for watering",
     [OPTION.units]: "Units",
     [OPTION.weeklyTargetUnit]: "Unit of the weekly target",
@@ -68,6 +70,10 @@ export const TEXT = {
   unknownLabel: "?",
   estimatePrefix: "~",
   panelTitle: (name: string, unit: string) => `${name} (${unit})`,
+  /** What each kind would be as the other one. */
+  asOther: { snow: "as rain", rain: "as snow" },
+  equivalentTitle: (asOther: string, unit: string) =>
+    `below: ${asOther} (${unit})`,
   keyFell: "Fell",
   keyForecast: "Forecast",
   keyEstimated: "~ Estimated",
@@ -75,6 +81,10 @@ export const TEXT = {
   dayLabel: (title: string, amounts: readonly string[]) =>
     `${[title, ...amounts].join(". ")}.`,
   amountLabel: (name: string, amount: string) => `${name}: ${amount}`,
+  equivalent: {
+    snow: (amount: string) => `As rain: ${amount}`,
+    rain: (amount: string) => `As snow: ${amount}`,
+  },
   today: (date: string) => `Today, ${date}`,
   unknown: "unknown",
   measured: (amount: string) => `${amount} (measured)`,

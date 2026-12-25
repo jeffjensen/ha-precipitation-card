@@ -18,6 +18,8 @@ export interface CardOptions {
   readonly daysAhead: number;
   readonly showSnow: boolean;
   readonly showRain: boolean;
+  /** Whether to show snow as rain, and rain as snow, when it shows both. */
+  readonly showEquivalents: boolean;
   /** Whether to show the summary for watering. */
   readonly showWatering: boolean;
   readonly units: UnitsSetting;
@@ -149,6 +151,7 @@ export function parseConfig(config: unknown): CardOptions {
     daysAhead: readDays(config, OPTION.daysAhead, DAYS_AHEAD),
     showSnow,
     showRain,
+    showEquivalents: readBoolean(config, OPTION.showEquivalents),
     showWatering,
     units: readChoice(
       config[OPTION.units] ?? "auto",

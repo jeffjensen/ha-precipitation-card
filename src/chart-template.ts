@@ -22,6 +22,7 @@ export const chartStyles = css`
     --title-height: 32px;
     --panel-gap: 10px;
     --plot-height: 72px;
+    container: chart / inline-size;
     display: flex;
     font-size: 11px;
     line-height: 14px;
@@ -52,9 +53,16 @@ export const chartStyles = css`
     color: var(--primary-text-color);
   }
 
-  /* Keeps the title away from the 0 of the panel above it. */
-  .axis-labels + .panel-title,
-  .plot + .plot {
+  .equivalent-title {
+    margin-inline-start: 6px;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--secondary-text-color);
+  }
+
+  /* Keeps the title away from the panel above it. */
+  .panel-title:not(:first-child),
+  .plot:not(:first-child) {
     margin-top: var(--panel-gap);
   }
 
@@ -163,6 +171,31 @@ export const chartStyles = css`
     display: block;
   }
 
+  /* The row below the bars, which the axis column leaves empty. */
+  .equivalent {
+    display: flex;
+    justify-content: center;
+    height: 14px;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .equivalent span {
+    display: none;
+  }
+
+  .equivalent .largest {
+    display: block;
+  }
+
+  /* A very narrow card has no room for the title that explains the row. */
+  @container chart (max-width: 210px) {
+    .equivalent,
+    .equivalent-title {
+      display: none;
+    }
+  }
+
   .day-label {
     display: flex;
     flex-direction: column;
@@ -181,13 +214,20 @@ export const chartStyles = css`
 
   /* A column shows a value, or its date, only where there is room. */
   @container (min-width: 21px) {
-    .value:not(.wide) {
+    .value:not(.wide),
+    .equivalent span:not(.wide) {
       display: block;
+    }
+
+    /* All numbers of this row are at the same height, so a wide one overlaps. */
+    .equivalent .wide {
+      display: none;
     }
   }
 
   @container (min-width: 27px) {
-    .value.wide {
+    .value.wide,
+    .equivalent .wide {
       display: block;
     }
   }
@@ -240,13 +280,17 @@ const WIDE_DATE_STEP = 9;
 /** A longer label, such as `~14.4`, needs a wider column. */
 const SHORT_LABEL_LENGTH = 4;
 
+function isWide(label: string): boolean {
+  return label.length > SHORT_LABEL_LENGTH;
+}
+
 function renderBar(bar: Bar): TemplateResult {
   const { observedPercent, expectedPercent, label } = bar;
   const valueClasses = classMap({
     value: true,
     largest: bar.isLargest,
     unknown: bar.isUnknown,
-    wide: label.length > SHORT_LABEL_LENGTH,
+    wide: isWide(label),
   });
   const renderPart = (name: string, percent: number) =>
     percent === 0
@@ -262,11 +306,24 @@ function renderBar(bar: Bar): TemplateResult {
   `;
 }
 
+/** Draws the number below a bar, or the empty place of a missing one. */
+function renderEquivalent({ equivalentLabel, isLargest }: Bar): TemplateResult {
+  const classes = classMap({
+    largest: isLargest,
+    wide: isWide(equivalentLabel),
+  });
+  return html`<div class="equivalent">
+    <span class=${classes}>${equivalentLabel}</span>
+  </div>`;
+}
+
 function describeDay(day: DayColumn, kinds: readonly PanelKind[]): string {
-  const { title } = day.description;
-  const amounts = kinds.map((kind) =>
-    TEXT.amountLabel(TEXT[kind], day.description[kind]),
-  );
+  const { title, equivalents } = day.description;
+  const amounts = kinds.flatMap((kind) => {
+    const amount = TEXT.amountLabel(TEXT[kind], day.description[kind]);
+    const equivalent = equivalents[kind];
+    return equivalent === null ? [amount] : [amount, equivalent];
+  });
   return TEXT.dayLabel(title, amounts);
 }
 
@@ -324,12 +381,20 @@ function moveFocus(event: KeyboardEvent): void {
   }
 }
 
-function renderAxis({ title, axisLabels, kind }: Panel): TemplateResult {
+function renderAxis(panel: Panel): TemplateResult {
+  const { title, equivalentTitle, axisLabels, kind } = panel;
   return html`
-    <div class="panel-title ${kind}">${title}</div>
+    <div class="panel-title ${kind}">
+      <span>${title}</span>${
+        equivalentTitle === null
+          ? nothing
+          : html`<span class="equivalent-title">${equivalentTitle}</span>`
+      }
+    </div>
     <div class="axis-labels">
       ${axisLabels.map((label) => html`<span>${label}</span>`)}
     </div>
+    ${equivalentTitle === null ? nothing : html`<div class="equivalent"></div>`}
   `;
 }
 
@@ -391,15 +456,16 @@ export function renderChart(
         @click=${select}
         @keydown=${moveFocus}
       >
-        ${panels.map(({ kind, bars, axisLabels }) => {
+        ${panels.map(({ kind, bars, axisLabels, equivalentTitle }) => {
           const bar = bars[index];
           const steps = String(axisLabels.length - 1);
           return html`<div
-            class="plot ${kind}"
-            style=${styleMap({ "--steps": steps })}
-          >
-            ${bar ? renderBar(bar) : nothing}
-          </div>`;
+              class="plot ${kind}"
+              style=${styleMap({ "--steps": steps })}
+            >
+              ${bar ? renderBar(bar) : nothing}
+            </div>
+            ${bar && equivalentTitle !== null ? renderEquivalent(bar) : nothing}`;
         })}
         <div class=${labelClasses}>
           <span>${day.weekday}</span>

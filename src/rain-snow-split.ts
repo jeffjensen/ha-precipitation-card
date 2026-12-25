@@ -28,7 +28,10 @@ const SNOW_RATIOS: readonly SnowRatio[] = [
   { belowF: 35, ratio: 5 },
 ];
 
-/** The usual ratio, for a snow report, which has no temperature. */
+/**
+ * The usual ratio, where the temperature gives none: a snow report has no
+ * temperature, and the air is too warm when it rains.
+ */
 const USUAL_RATIO = 10;
 
 const MM_PER_CM = 10;
@@ -74,6 +77,11 @@ export function mostSnowWaterMm(snowCm: number): number {
 /** Returns the water that a depth of snow usually has. */
 export function snowWaterMm(snowCm: number): number {
   return (snowCm * MM_PER_CM) / USUAL_RATIO;
+}
+
+/** Returns the depth of the snow that an amount of rain usually makes. */
+export function rainSnowCm(rainMm: number): number {
+  return (rainMm * USUAL_RATIO) / MM_PER_CM;
 }
 
 /**

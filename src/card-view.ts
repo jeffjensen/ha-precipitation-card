@@ -78,7 +78,16 @@ export function createCardView(
   const last = addDays(today, options.daysAhead);
   const days = allDays.filter(({ date }) => date >= first && date <= last);
 
-  const describer = new DayDescriber(today, locale, snowFormat, waterFormat);
+  // Someone who turned one kind off does not want to see it in the other one.
+  const showsEquivalents =
+    options.showEquivalents && options.showSnow && options.showRain;
+  const describer = new DayDescriber(
+    today,
+    locale,
+    snowFormat,
+    waterFormat,
+    showsEquivalents,
+  );
   const weekdays = new Intl.DateTimeFormat(locale.language, {
     weekday: "narrow",
     timeZone: "UTC",
@@ -98,9 +107,13 @@ export function createCardView(
       isToday: day.date === today,
       description: describer.describe(day),
     })),
-    panels: panelKinds(options).map((kind) =>
-      createPanel(kind, days, kind === "snow" ? snowFormat : waterFormat),
-    ),
+    panels: panelKinds(options).map((kind) => {
+      const isSnow = kind === "snow";
+      const format = isSnow ? snowFormat : waterFormat;
+      const otherFormat = isSnow ? waterFormat : snowFormat;
+      const equivalentFormat = showsEquivalents ? otherFormat : null;
+      return createPanel(kind, days, format, equivalentFormat);
+    }),
     watering: options.showWatering ? watering : null,
   };
 }

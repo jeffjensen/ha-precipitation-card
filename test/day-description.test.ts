@@ -12,12 +12,15 @@ import { AmountFormat } from "../src/units";
 const LOCALE: FrontendLocale = { language: "en", number_format: "language" };
 const TODAY = "2026-12-25";
 
-const describer = new DayDescriber(
-  TODAY,
-  LOCALE,
-  new AmountFormat("snow", "metric", LOCALE),
-  new AmountFormat("water", "metric", LOCALE),
-);
+function createDescriber(showsEquivalents: boolean): DayDescriber {
+  return new DayDescriber(
+    TODAY,
+    LOCALE,
+    new AmountFormat("snow", "metric", LOCALE),
+    new AmountFormat("water", "metric", LOCALE),
+    showsEquivalents,
+  );
+}
 
 const DRY: Amounts = {
   waterMm: 0,
@@ -27,8 +30,8 @@ const DRY: Amounts = {
   snowIsMeasured: false,
 };
 
-function describeDay(day: Partial<DayPrecipitation>) {
-  const text = describer.describe({
+function describeDay(day: Partial<DayPrecipitation>, showsEquivalents = true) {
+  const text = createDescriber(showsEquivalents).describe({
     date: "2026-12-18",
     observed: null,
     expected: null,
@@ -39,6 +42,8 @@ function describeDay(day: Partial<DayPrecipitation>) {
     title: text.title,
     snow: text.snow.replaceAll("\u00a0", " "),
     rain: text.rain.replaceAll("\u00a0", " "),
+    snowAsRain: text.equivalents.snow?.replaceAll("\u00a0", " "),
+    rainAsSnow: text.equivalents.rain?.replaceAll("\u00a0", " "),
   };
 }
 
@@ -106,5 +111,36 @@ describe("DayDescriber", () => {
       rain: "unknown so far, 3.0 mm forecast",
     });
     expect(describeDay({ expected: unknown }).rain).toBe("unknown forecast");
+  });
+
+  it("tells what the whole day would be as the other kind", () => {
+    const day = {
+      observed: { ...DRY, waterMm: 3, rainMm: 1, snowCm: 3 },
+      expected: { ...DRY, waterMm: 4, snowCm: 5 },
+    };
+
+    expect(describeDay(day)).toMatchObject({
+      snowAsRain: "As rain: 6.0 mm",
+      rainAsSnow: "As snow: 1.0 cm",
+    });
+  });
+
+  it("does not turn nothing, or an unknown amount, into the other kind", () => {
+    const unknown = { ...DRY, rainMm: null, snowCm: null };
+
+    for (const observed of [DRY, unknown]) {
+      const text = describeDay({ observed });
+      expect(text.snowAsRain).toBeUndefined();
+      expect(text.rainAsSnow).toBeUndefined();
+    }
+  });
+
+  it("can leave out the other kind", () => {
+    const observed = { ...DRY, waterMm: 3, rainMm: 1, snowCm: 3 };
+
+    const text = describeDay({ observed }, false);
+
+    expect(text.snowAsRain).toBeUndefined();
+    expect(text.rainAsSnow).toBeUndefined();
   });
 });
