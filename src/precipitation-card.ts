@@ -4,6 +4,7 @@
  */
 import { LitElement, css, html, type TemplateResult } from "lit";
 
+import { parseConfig } from "./config";
 import { TEXT } from "./constants";
 import type { CardConfig, GridOptions } from "./home-assistant";
 
@@ -23,11 +24,7 @@ export class PrecipitationCard extends LitElement {
    * Home Assistant shows the message of an error thrown here on the card.
    */
   setConfig(config: CardConfig): void {
-    // The dashboard passes what the user typed, so it can be anything.
-    const value: unknown = config;
-    if (typeof value !== "object" || value === null || Array.isArray(value)) {
-      throw new Error(TEXT.invalidConfig);
-    }
+    parseConfig(config);
   }
 
   getCardSize(): number {

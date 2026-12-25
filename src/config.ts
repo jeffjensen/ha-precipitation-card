@@ -1,0 +1,160 @@
+/**
+ * The card's options: reads what the user wrote in the dashboard, fills in the
+ * defaults, and explains a wrong value.
+ */
+import { OPTION, TEXT } from "./constants";
+import { MM_PER_INCH, type UnitsSetting } from "./units";
+
+export interface Coordinates {
+  readonly latitude: number;
+  readonly longitude: number;
+}
+
+/** The options, checked and complete. */
+export interface CardOptions {
+  /** `null` for the home location of Home Assistant. */
+  readonly location: Coordinates | null;
+  readonly daysBack: number;
+  readonly daysAhead: number;
+  readonly showSnow: boolean;
+  readonly showRain: boolean;
+  /** Whether to show the summary for watering. */
+  readonly showWatering: boolean;
+  readonly units: UnitsSetting;
+  /**
+   * `null` for the default, which is a round number in the display units, and
+   * when the card does not show the summary.
+   */
+  readonly weeklyTargetMm: number | null;
+}
+
+/** A number of days that the user can choose, from 0. */
+export interface DaysLimit {
+  readonly default: number;
+  readonly max: number;
+}
+
+export const DAYS_BACK: DaysLimit = { default: 10, max: 30 };
+export const DAYS_AHEAD: DaysLimit = { default: 7, max: 15 };
+
+export const UNITS_SETTINGS = ["auto", "inches", "metric"] as const;
+export const TARGET_UNITS = ["in", "mm"] as const;
+
+const MAX_LATITUDE = 90;
+const MAX_LONGITUDE = 180;
+
+type RawOptions = Readonly<Record<string, unknown>>;
+
+function isRawOptions(value: unknown): value is RawOptions {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNumberWithin(value: unknown, limit: number): value is number {
+  return typeof value === "number" && Math.abs(value) <= limit;
+}
+
+/** An empty location is what the editor leaves when the user clears it. */
+function readLocation(raw: RawOptions, option: string): Coordinates | null {
+  const location = raw[option] ?? {};
+  if (isRawOptions(location)) {
+    const { latitude = null, longitude = null } = location;
+    if (latitude === null && longitude === null) {
+      return null;
+    }
+    if (
+      isNumberWithin(latitude, MAX_LATITUDE) &&
+      isNumberWithin(longitude, MAX_LONGITUDE)
+    ) {
+      return { latitude, longitude };
+    }
+  }
+  throw new Error(TEXT.notLocation(option));
+}
+
+function readDays(raw: RawOptions, option: string, limit: DaysLimit): number {
+  const { max } = limit;
+  const value = raw[option] ?? limit.default;
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > max
+  ) {
+    throw new Error(TEXT.notWholeNumber(option, max));
+  }
+  return value;
+}
+
+function readBoolean(raw: RawOptions, option: string): boolean {
+  const value = raw[option] ?? true;
+  if (typeof value !== "boolean") {
+    throw new Error(TEXT.notBoolean(option));
+  }
+  return value;
+}
+
+function readChoice<T extends string>(
+  value: unknown,
+  option: string,
+  choices: readonly T[],
+): T {
+  const match = choices.find((choice) => choice === value);
+  if (match === undefined) {
+    throw new Error(TEXT.notOneOf(option, choices));
+  }
+  return match;
+}
+
+/**
+ * Reads the target in millimeters. It has its own unit, so that it keeps its
+ * meaning when the user changes the units in Home Assistant.
+ */
+function readWeeklyTargetMm(raw: RawOptions): number | null {
+  const target = raw[OPTION.weeklyTarget] ?? null;
+  if (target === null) {
+    return null;
+  }
+  if (typeof target !== "number" || !Number.isFinite(target) || target <= 0) {
+    throw new Error(TEXT.notPositive(OPTION.weeklyTarget));
+  }
+  const rawUnit = raw[OPTION.weeklyTargetUnit] ?? null;
+  if (rawUnit === null) {
+    throw new Error(TEXT.targetNeedsUnit);
+  }
+  const unit = readChoice(rawUnit, OPTION.weeklyTargetUnit, TARGET_UNITS);
+  return unit === "in" ? target * MM_PER_INCH : target;
+}
+
+/**
+ * Checks the configuration from the dashboard, which can be anything that the
+ * user wrote.
+ *
+ * @throws Error with a message for the user, when a value is wrong
+ */
+export function parseConfig(config: unknown): CardOptions {
+  if (!isRawOptions(config)) {
+    throw new Error(TEXT.invalidConfig);
+  }
+
+  const showSnow = readBoolean(config, OPTION.showSnow);
+  const showRain = readBoolean(config, OPTION.showRain);
+  if (!showSnow && !showRain) {
+    throw new Error(TEXT.nothingToShow);
+  }
+  const showWatering = readBoolean(config, OPTION.showWatering);
+
+  return {
+    location: readLocation(config, OPTION.location),
+    daysBack: readDays(config, OPTION.daysBack, DAYS_BACK),
+    daysAhead: readDays(config, OPTION.daysAhead, DAYS_AHEAD),
+    showSnow,
+    showRain,
+    showWatering,
+    units: readChoice(
+      config[OPTION.units] ?? "auto",
+      OPTION.units,
+      UNITS_SETTINGS,
+    ),
+    weeklyTargetMm: showWatering ? readWeeklyTargetMm(config) : null,
+  };
+}

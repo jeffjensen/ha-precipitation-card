@@ -1,0 +1,159 @@
+/**
+ * Tests the card's options: the defaults, and the messages for wrong values.
+ */
+import { describe, expect, it } from "vitest";
+
+import { parseConfig } from "../src/config";
+import { TEXT } from "../src/constants";
+
+const TYPE = "custom:ha-precipitation-card";
+
+describe("parseConfig", () => {
+  it("needs no options", () => {
+    expect(parseConfig({ type: TYPE })).toEqual({
+      location: null,
+      daysBack: 10,
+      daysAhead: 7,
+      showSnow: true,
+      showRain: true,
+      showWatering: true,
+      units: "auto",
+      weeklyTargetMm: null,
+    });
+  });
+
+  it("reads every option", () => {
+    const config = parseConfig({
+      type: TYPE,
+      location: { latitude: 46.53, longitude: -87.55 },
+      days_back: 3,
+      days_ahead: 0,
+      show_snow: false,
+      show_rain: true,
+      show_watering: true,
+      units: "metric",
+      weekly_target: 30,
+      weekly_target_unit: "mm",
+    });
+
+    expect(config).toEqual({
+      location: { latitude: 46.53, longitude: -87.55 },
+      daysBack: 3,
+      daysAhead: 0,
+      showSnow: false,
+      showRain: true,
+      showWatering: true,
+      units: "metric",
+      weeklyTargetMm: 30,
+    });
+  });
+
+  it("does not check a target that the card does not show", () => {
+    // The editor hides the target then, so the user could not correct it.
+    const config = parseConfig({
+      type: TYPE,
+      show_watering: false,
+      weekly_target: 1,
+    });
+
+    expect(config.showWatering).toBe(false);
+    expect(config.weeklyTargetMm).toBeNull();
+  });
+
+  it("stores a target in inches as millimeters", () => {
+    const config = parseConfig({
+      type: TYPE,
+      weekly_target: 2,
+      weekly_target_unit: "in",
+    });
+
+    expect(config.weeklyTargetMm).toBeCloseTo(50.8);
+  });
+
+  it.each([[null], [{}], [{ latitude: undefined, longitude: null }]])(
+    "uses the home location when the location is %j",
+    (location) => {
+      // The editor leaves this behind when the user clears both coordinates.
+      expect(parseConfig({ type: TYPE, location }).location).toBeNull();
+    },
+  );
+
+  it("keeps only the coordinates of the location", () => {
+    // Home Assistant's map can add a radius.
+    const location = { latitude: 46.53, longitude: -87.55, radius: 100 };
+
+    expect(parseConfig({ type: TYPE, location }).location).toEqual({
+      latitude: 46.53,
+      longitude: -87.55,
+    });
+  });
+
+  it("accepts the last latitude and longitude", () => {
+    const location = { latitude: 90, longitude: -180 };
+
+    expect(parseConfig({ type: TYPE, location }).location).toEqual(location);
+  });
+
+  it.each([
+    ["home"],
+    [{ latitude: 46.53 }],
+    [{ latitude: "46.53", longitude: "-87.55" }],
+    [{ latitude: 90.1, longitude: 0 }],
+    [{ latitude: 0, longitude: -180.1 }],
+    [{ latitude: Number.NaN, longitude: 0 }],
+  ])("explains what is wrong with the location %j", (location) => {
+    expect(() => parseConfig({ type: TYPE, location })).toThrow(
+      "location must have a latitude from -90 to 90 and a longitude from " +
+        "-180 to 180.",
+    );
+  });
+
+  it("ignores the options that Home Assistant adds to every card", () => {
+    const config = parseConfig({ type: TYPE, grid_options: { columns: 6 } });
+
+    expect(config).toEqual(parseConfig({ type: TYPE }));
+  });
+
+  it.each([undefined, null, "text", 5, []])("rejects %j", (config) => {
+    expect(() => parseConfig(config)).toThrow(TEXT.invalidConfig);
+  });
+
+  it.each([
+    [{ days_back: -1 }, "days_back must be a whole number from 0 to 30."],
+    [{ days_back: 31 }, "days_back must be a whole number from 0 to 30."],
+    [{ days_back: "10" }, "days_back must be a whole number from 0 to 30."],
+    [{ days_ahead: 1.5 }, "days_ahead must be a whole number from 0 to 15."],
+    [{ days_ahead: 16 }, "days_ahead must be a whole number from 0 to 15."],
+    [{ show_snow: "yes" }, "show_snow must be true or false."],
+    [{ show_rain: 1 }, "show_rain must be true or false."],
+    [{ show_watering: "no" }, "show_watering must be true or false."],
+    [
+      { show_snow: false, show_rain: false },
+      "Turn on snow or rain: set show_snow or show_rain to true.",
+    ],
+    [{ units: "feet" }, "units must be one of: auto, inches, metric."],
+    [
+      { weekly_target: -1, weekly_target_unit: "in" },
+      "weekly_target must be a number above 0.",
+    ],
+    [
+      { weekly_target: 0, weekly_target_unit: "in" },
+      "weekly_target must be a number above 0.",
+    ],
+    [
+      { weekly_target: Number.NaN, weekly_target_unit: "in" },
+      "weekly_target must be a number above 0.",
+    ],
+    [
+      { weekly_target: Number.POSITIVE_INFINITY, weekly_target_unit: "in" },
+      "weekly_target must be a number above 0.",
+    ],
+    [
+      { weekly_target: 1, weekly_target_unit: "cm" },
+      "weekly_target_unit must be one of: in, mm.",
+    ],
+    [{ weekly_target: 1 }, "weekly_target needs weekly_target_unit: in or mm."],
+  ])("explains what is wrong with %j", (options, message) => {
+    expect(() => parseConfig({ type: TYPE, ...options })).toThrow(message);
+  });
+});
