@@ -28,16 +28,18 @@ interface DisplayUnit {
   /** How many of the stored unit are in one display unit. */
   readonly size: number;
   readonly digits: number;
+  /** The shortest axis, so that a trace does not look like a storm. */
+  readonly axisMinimum: number;
 }
 
 const DISPLAY_UNITS: Record<Units, Record<Quantity, DisplayUnit>> = {
   inches: {
-    water: { symbol: "in", size: MM_PER_INCH, digits: 2 },
-    snow: { symbol: "in", size: CM_PER_INCH, digits: 1 },
+    water: { symbol: "in", size: MM_PER_INCH, digits: 2, axisMinimum: 0.5 },
+    snow: { symbol: "in", size: CM_PER_INCH, digits: 1, axisMinimum: 2 },
   },
   metric: {
-    water: { symbol: "mm", size: 1, digits: 1 },
-    snow: { symbol: "cm", size: 1, digits: 1 },
+    water: { symbol: "mm", size: 1, digits: 1, axisMinimum: 10 },
+    snow: { symbol: "cm", size: 1, digits: 1, axisMinimum: 5 },
   },
 };
 
@@ -61,6 +63,8 @@ export function resolveUnits(
 /** Converts and writes the amounts of one quantity for one user. */
 export class AmountFormat {
   readonly unit: string;
+  /** The value that every axis reaches, in the display unit. */
+  readonly axisMinimum: number;
   readonly #size: number;
   readonly #smallest: number;
   readonly #amounts: Intl.NumberFormat;
@@ -69,9 +73,11 @@ export class AmountFormat {
   readonly #axisValues: Intl.NumberFormat;
 
   constructor(quantity: Quantity, units: Units, locale: FrontendLocale) {
-    const { symbol, size, digits } = DISPLAY_UNITS[units][quantity];
+    const { symbol, size, digits, axisMinimum } =
+      DISPLAY_UNITS[units][quantity];
     const language = numberLocale(locale);
     this.unit = symbol;
+    this.axisMinimum = axisMinimum;
     this.#size = size;
     this.#smallest = 10 ** -digits;
     this.#amounts = new Intl.NumberFormat(language, {

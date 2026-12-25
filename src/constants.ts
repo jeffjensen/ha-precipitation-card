@@ -32,6 +32,11 @@ export const OPTION = {
 /** Texts that the card shows. */
 export const TEXT = {
   notReady: "This card is in development and does not show weather data yet.",
+  snow: "Snow",
+  rain: "Rain",
+  unknownLabel: "?",
+  estimatePrefix: "~",
+  panelTitle: (name: string, unit: string) => `${name} (${unit})`,
   invalidConfig: "The card configuration must be a set of options.",
   notWholeNumber: (option: string, max: number) =>
     `${option} must be a whole number from 0 to ${String(max)}.`,
