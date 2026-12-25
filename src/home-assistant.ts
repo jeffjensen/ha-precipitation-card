@@ -23,6 +23,13 @@ export interface CustomCardEntry {
   readonly documentationURL: string;
 }
 
+/** How the user reads text and numbers, from their Home Assistant profile. */
+export interface FrontendLocale {
+  readonly language: string;
+  /** One of the formats in the profile, such as `comma_decimal`. */
+  readonly number_format: string;
+}
+
 declare global {
   interface Window {
     /** The list that Home Assistant's card picker reads. */
