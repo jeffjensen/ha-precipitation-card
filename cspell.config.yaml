@@ -10,15 +10,21 @@ ignorePaths:
 words:
   - adoc
   - Asciidoctor
+  - autosquash
   - bugtraq
   - dbaeumer
+  - dbunit
   - esbenp
   - eslintcache
+  - gitbugtraq
+  - gpgsig
+  - hapc
   - jeffjensen
   - loglinkregex
   - logregex
   - lovelace
   - nvmrc
+  - oneline
   - outfile
   - runem
   - tseslint
