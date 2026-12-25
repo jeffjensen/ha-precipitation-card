@@ -3,7 +3,9 @@
  * this below the chart, and screen readers read it for each bar.
  */
 import type { CalendarDate } from "./calendar";
+import type { PanelKind } from "./chart-model";
 import { TEXT } from "./constants";
+import { rainAsSnowCm, snowAsRainMm } from "./equivalents";
 import type { FrontendLocale } from "./home-assistant";
 import type { Amounts, DayPrecipitation } from "./precipitation";
 import type { AmountFormat } from "./units";
@@ -12,6 +14,11 @@ export interface DayDescription {
   readonly title: string;
   readonly snow: string;
   readonly rain: string;
+  /**
+   * What the whole day would be as the other kind, or `null` when the amount is
+   * 0 or unknown, or when the card leaves it out.
+   */
+  readonly equivalents: Readonly<Record<PanelKind, string | null>>;
 }
 
 export class DayDescriber {
@@ -19,12 +26,14 @@ export class DayDescriber {
   readonly #dates: Intl.DateTimeFormat;
   readonly #snowFormat: AmountFormat;
   readonly #waterFormat: AmountFormat;
+  readonly #showsEquivalents: boolean;
 
   constructor(
     today: CalendarDate,
     locale: FrontendLocale,
     snowFormat: AmountFormat,
     waterFormat: AmountFormat,
+    showsEquivalents: boolean,
   ) {
     this.#today = today;
     this.#dates = new Intl.DateTimeFormat(locale.language, {
@@ -36,6 +45,7 @@ export class DayDescriber {
     });
     this.#snowFormat = snowFormat;
     this.#waterFormat = waterFormat;
+    this.#showsEquivalents = showsEquivalents;
   }
 
   describe(day: DayPrecipitation): DayDescription {
@@ -43,7 +53,22 @@ export class DayDescriber {
       title: this.#title(day.date),
       snow: this.#snow(day),
       rain: this.#rain(day),
+      equivalents: {
+        snow: this.#equivalent("snow", snowAsRainMm(day), this.#waterFormat),
+        rain: this.#equivalent("rain", rainAsSnowCm(day), this.#snowFormat),
+      },
     };
+  }
+
+  #equivalent(
+    kind: PanelKind,
+    amount: number | null,
+    format: AmountFormat,
+  ): string | null {
+    if (!this.#showsEquivalents || !amount) {
+      return null;
+    }
+    return TEXT.equivalent[kind](format.withUnit(amount));
   }
 
   #title(date: CalendarDate): string {

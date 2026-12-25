@@ -36,6 +36,11 @@ function createSwitch(name: string): FormField {
   return { name, default: true, selector: { boolean: {} } };
 }
 
+/** Holds while a switch is on, which it is until the user turns it off. */
+function isOn(name: string): FieldCondition {
+  return { field: name, operator: "not_eq", value: false };
+}
+
 function createDropdown<T extends string>(
   values: readonly T[],
   labels: Readonly<Record<T, string>>,
@@ -55,11 +60,7 @@ function createLocationSection(): FormSection {
 }
 
 function createTargetSection(): FormSection {
-  const showsSummary: FieldCondition = {
-    field: OPTION.showWatering,
-    operator: "not_eq",
-    value: false,
-  };
+  const showsSummary = isOn(OPTION.showWatering);
   // The card rejects a target without a unit, so the unit comes first. A target
   // that is there already stays visible, so that the user can correct it.
   const hasUnitOrTarget = {
@@ -103,6 +104,10 @@ export function createConfigForm(): ConfigForm {
       createDaysField(OPTION.daysAhead, DAYS_AHEAD),
       createSwitch(OPTION.showSnow),
       createSwitch(OPTION.showRain),
+      {
+        ...createSwitch(OPTION.showEquivalents),
+        visible: [isOn(OPTION.showSnow), isOn(OPTION.showRain)],
+      },
       createSwitch(OPTION.showWatering),
       {
         name: OPTION.units,

@@ -46,8 +46,8 @@ describe("createPanel", () => {
   it("gives snow and rain their own axis", () => {
     const days = [day({ rainMm: 12, snowCm: 30 })];
 
-    const snow = createPanel("snow", days, SNOW);
-    const rain = createPanel("rain", days, WATER);
+    const snow = createPanel("snow", days, SNOW, null);
+    const rain = createPanel("rain", days, WATER, null);
 
     expect(snow.axisLabels).toEqual(["0", "10", "20", "30"]);
     expect(snow.title).toBe("Snow (cm)");
@@ -69,26 +69,29 @@ describe("createPanel", () => {
       const format = new AmountFormat(quantity, units, LOCALE);
       const trace = day({ rainMm: 0.1, snowCm: 0.1 });
 
-      expect(createPanel(kind, [trace], format).axisLabels).toEqual(labels);
+      expect(createPanel(kind, [trace], format, null).axisLabels).toEqual(
+        labels,
+      );
     },
   );
 
   it("stacks the forecast on what fell, and labels the total", () => {
     const days = [day({ rainMm: 4 }, { rainMm: 6 })];
 
-    const bar = firstBar(createPanel("rain", days, WATER).bars);
+    const bar = firstBar(createPanel("rain", days, WATER, null).bars);
 
     expect(bar).toMatchObject({ observedPercent: 40, expectedPercent: 60 });
     expect(bar.label).toBe("10.0");
   });
 
   it("does not label a dry day", () => {
-    const bar = firstBar(createPanel("rain", [day({})], WATER).bars);
+    const bar = firstBar(createPanel("rain", [day({})], WATER, null).bars);
 
     expect(bar).toEqual({
       observedPercent: 0,
       expectedPercent: 0,
       label: "",
+      equivalentLabel: "",
       isUnknown: false,
       isLargest: false,
     });
@@ -101,7 +104,7 @@ describe("createPanel", () => {
   ])(
     "labels an unknown amount in %s with a question mark",
     (_name, unknown) => {
-      const bar = firstBar(createPanel("rain", [unknown], WATER).bars);
+      const bar = firstBar(createPanel("rain", [unknown], WATER, null).bars);
 
       expect(bar).toMatchObject({ label: "?", isUnknown: true });
     },
@@ -113,8 +116,8 @@ describe("createPanel", () => {
     const forecast = day(null, { snowCm: 5 });
     const days = [estimated, measured, forecast];
 
-    const snow = createPanel("snow", days, SNOW);
-    const rain = createPanel("rain", days, WATER);
+    const snow = createPanel("snow", days, SNOW, null);
+    const rain = createPanel("rain", days, WATER, null);
 
     expect(snow.bars.map(({ label }) => label)).toEqual(["~5.0", "5.0", "5.0"]);
     expect(firstBar(rain.bars).label).toBe("5.0");
@@ -125,7 +128,7 @@ describe("createPanel", () => {
   it("does not explain the mark of an estimate that an unknown forecast hides", () => {
     const today = day({ snowCm: 5 }, { snowCm: null });
 
-    const panel = createPanel("snow", [today], SNOW);
+    const panel = createPanel("snow", [today], SNOW, null);
 
     expect(firstBar(panel.bars).label).toBe("?");
     expect(panel.hasEstimates).toBe(false);
@@ -139,7 +142,7 @@ describe("createPanel", () => {
       day({}),
     ];
 
-    const { bars } = createPanel("rain", days, WATER);
+    const { bars } = createPanel("rain", days, WATER, null);
 
     expect(bars.map(({ isLargest }) => isLargest)).toEqual([
       false,
@@ -147,5 +150,38 @@ describe("createPanel", () => {
       false,
       false,
     ]);
+  });
+
+  it("writes below each bar what it would be as the other kind", () => {
+    const days = [
+      day({ waterMm: 12, rainMm: 2, snowCm: 14 }),
+      day(null, { waterMm: 3, rainMm: 3 }),
+      day({ waterMm: null, rainMm: null, snowCm: null }),
+    ];
+
+    const snow = createPanel("snow", days, SNOW, WATER);
+    const rain = createPanel("rain", days, WATER, SNOW);
+
+    expect(snow.equivalentTitle).toBe("below: as rain (mm)");
+    expect(rain.equivalentTitle).toBe("below: as snow (cm)");
+    expect(snow.bars.map((bar) => bar.equivalentLabel)).toEqual([
+      "10.0",
+      "",
+      "",
+    ]);
+    expect(rain.bars.map((bar) => bar.equivalentLabel)).toEqual([
+      "2.0",
+      "3.0",
+      "",
+    ]);
+  });
+
+  it("leaves the other kind out without a format for it", () => {
+    const days = [day({ waterMm: 12, rainMm: 2, snowCm: 14 })];
+
+    const panel = createPanel("snow", days, SNOW, null);
+
+    expect(panel.equivalentTitle).toBeNull();
+    expect(firstBar(panel.bars).equivalentLabel).toBe("");
   });
 });

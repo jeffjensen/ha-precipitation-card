@@ -64,7 +64,7 @@ export class PrecipitationCard extends LitElement {
         padding: 16px;
       }
 
-      .readout,
+      .readouts,
       .watering {
         margin-top: 12px;
         padding-top: 12px;
@@ -73,19 +73,34 @@ export class PrecipitationCard extends LitElement {
         line-height: 20px;
       }
 
+      /* All readouts are in the same place, and the highest one decides. */
+      .readouts {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .readouts > * {
+        grid-area: 1 / 1;
+      }
+
+      .room {
+        visibility: hidden;
+      }
+
       .title,
       .verdict {
         font-weight: 500;
       }
 
       .name {
-        display: inline-block;
+        flex: none;
         min-width: 40px;
+        margin-inline-end: 4px;
         color: var(--secondary-text-color);
       }
 
       .mark {
-        display: inline-block;
+        flex: none;
         width: 10px;
         height: 10px;
         margin-inline-end: 6px;
@@ -99,6 +114,31 @@ export class PrecipitationCard extends LitElement {
 
       .readout .rain {
         --series-color: var(--blue-color, #2196f3);
+      }
+
+      .line {
+        display: flex;
+        align-items: baseline;
+      }
+
+      /* A second line starts below the amount, not below the mark. */
+      .amounts {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 10px;
+      }
+
+      /*
+       * The browser puts both sizes of text on one baseline. With the line height
+       * of the amount, the small text would make the line higher on Linux. On a
+       * line of its own, it is as high as the amount, together with the gap.
+       */
+      .as-other {
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--secondary-text-color);
       }
 
       .watering-title {
@@ -260,28 +300,51 @@ export class PrecipitationCard extends LitElement {
     const selected = this.selectedDate ?? view.today;
     return html`
       ${renderChart(view, selected, this.#selectDay)}
-      ${this.#renderReadout(view, selected)}
+      <div class="readouts">
+        <div class="readout">${this.#renderReadout(view, selected)}</div>
+        ${view.days.map(
+          ({ date }) => html`
+            <div class="room" aria-hidden="true">
+              ${this.#renderReadout(view, date)}
+            </div>
+          `,
+        )}
+      </div>
       ${view.watering ? this.#renderWatering(view.watering) : nothing}
     `;
   }
 
-  #renderReadout(view: CardView, selected: CalendarDate) {
-    const day = view.days.find(({ date }) => date === selected);
+  /**
+   * Describes a day. The card also describes every day out of sight: without the
+   * room for the longest text, the height of the card would change while the
+   * mouse moves over the days.
+   */
+  #renderReadout(view: CardView, date: CalendarDate) {
+    const day = view.days.find((candidate) => candidate.date === date);
     if (!day) {
       return nothing;
     }
     const { description } = day;
-    const renderAmount = (kind: PanelKind) => html`
-      <div class=${kind}>
-        <span class="mark"></span><span class="name">${TEXT[kind]}</span>
-        ${description[kind]}
-      </div>
-    `;
+    const renderAmount = (kind: PanelKind) => {
+      const equivalent = description.equivalents[kind];
+      return html`
+        <div class="line ${kind}">
+          <span class="mark"></span>
+          <span class="name">${TEXT[kind]}</span>
+          <div class="amounts">
+            <span>${description[kind]}</span>
+            ${
+              equivalent === null
+                ? nothing
+                : html`<span class="as-other">${equivalent}</span>`
+            }
+          </div>
+        </div>
+      `;
+    };
     return html`
-      <div class="readout">
-        <div class="title">${description.title}</div>
-        ${view.panels.map(({ kind }) => renderAmount(kind))}
-      </div>
+      <div class="title">${description.title}</div>
+      ${view.panels.map(({ kind }) => renderAmount(kind))}
     `;
   }
 

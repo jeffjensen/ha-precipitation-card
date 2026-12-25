@@ -57,7 +57,7 @@ describe("createConfigForm", () => {
       value === undefined ? [] : [[name, value]],
     );
 
-    expect(defaults).toHaveLength(5);
+    expect(defaults).toHaveLength(6);
     expect(
       parseConfig({ type: TYPE, ...Object.fromEntries(defaults) }),
     ).toEqual(parseConfig({ type: TYPE }));
@@ -90,14 +90,23 @@ describe("createConfigForm", () => {
     expect(valuesOf(OPTION.weeklyTargetUnit)).toEqual(["in", "mm"]);
   });
 
-  it("has a switch each for the snow, the rain, and the summary", () => {
+  it("has a switch for each part of the card", () => {
     const switches = fields.filter(({ selector }) => "boolean" in selector);
 
     expect(switches.map((field) => form.computeLabel(field))).toEqual([
       "Show snow",
       "Show rain",
+      "Show snow as rain, and rain as snow",
       "Show the summary for watering",
     ]);
+  });
+
+  it("offers snow as rain only when the card shows both", () => {
+    expect(findField(OPTION.showEquivalents).visible).toEqual([
+      { field: OPTION.showSnow, operator: "not_eq", value: false },
+      { field: OPTION.showRain, operator: "not_eq", value: false },
+    ]);
+    expect(findField(OPTION.showSnow).visible).toBeUndefined();
   });
 
   it("asks for the target only when the card shows the summary", () => {
