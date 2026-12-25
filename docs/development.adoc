@@ -15,7 +15,7 @@ It does not format AsciiDoc files, so use `npm run format` for those.
 
 == Run the checks
 
-`npm run check` runs everything.
+`npm run check` runs everything, and GitHub Actions runs the same command for each pull request.
 The checks run at the same time, and every line starts with the name of its check.
 
 [cols="1,2"]
