@@ -30,6 +30,17 @@ export interface FrontendLocale {
   readonly number_format: string;
 }
 
+/** The parts of Home Assistant's `hass` object that the card reads. */
+export interface HomeAssistant {
+  readonly config: {
+    readonly unit_system: {
+      /** `in` or `mm`. */
+      readonly accumulated_precipitation: string;
+    };
+  };
+  readonly locale: FrontendLocale;
+}
+
 declare global {
   interface Window {
     /** The list that Home Assistant's card picker reads. */

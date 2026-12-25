@@ -1,0 +1,106 @@
+/**
+ * Turns the readings into everything that the card shows, so that the element
+ * itself has only to draw it.
+ */
+import { type CalendarDate, addDays } from "./calendar";
+import { type Panel, type PanelKind, createPanel } from "./chart-model";
+import type { CardOptions } from "./config";
+import { dailyPrecipitation } from "./daily-totals";
+import { type DayDescription, DayDescriber } from "./day-description";
+import type { HomeAssistant } from "./home-assistant";
+import type { Readings } from "./precipitation";
+import { AmountFormat, MM_PER_INCH, type Units, resolveUnits } from "./units";
+import {
+  COMING_DAYS_AFTER_TODAY,
+  PAST_DAYS_BEFORE_TODAY,
+  sumWater,
+} from "./watering";
+import { type WateringSummary, summarizeWatering } from "./watering-summary";
+
+/** One column of the chart. */
+export interface DayColumn {
+  readonly date: CalendarDate;
+  /** One letter, or as short as the language allows. */
+  readonly weekday: string;
+  readonly dayOfMonth: string;
+  readonly isToday: boolean;
+  readonly description: DayDescription;
+}
+
+export interface CardView {
+  readonly today: CalendarDate;
+  readonly days: readonly DayColumn[];
+  readonly panels: readonly Panel[];
+  /** `null` when the options leave it out. */
+  readonly watering: WateringSummary | null;
+}
+
+/** About an inch a week, as a round number in each unit. */
+const DEFAULT_WEEKLY_TARGET_MM: Readonly<Record<Units, number>> = {
+  inches: MM_PER_INCH,
+  metric: 25,
+};
+
+function panelKinds({ showSnow, showRain }: CardOptions): PanelKind[] {
+  const kinds: PanelKind[] = [];
+  if (showSnow) {
+    kinds.push("snow");
+  }
+  if (showRain) {
+    kinds.push("rain");
+  }
+  return kinds;
+}
+
+/**
+ * Creates the view.
+ *
+ * @param today the date at the location of the readings
+ */
+export function createCardView(
+  readings: Readings,
+  options: CardOptions,
+  hass: HomeAssistant,
+  today: CalendarDate,
+): CardView {
+  const { locale } = hass;
+  const homeAssistantUnit = hass.config.unit_system.accumulated_precipitation;
+  const units = resolveUnits(options.units, homeAssistantUnit);
+  const snowFormat = new AmountFormat("snow", units, locale);
+  const waterFormat = new AmountFormat("water", units, locale);
+
+  // The watering summary needs its days even when the chart shows fewer.
+  const allDays = dailyPrecipitation(readings, today, {
+    daysBack: Math.max(options.daysBack, PAST_DAYS_BEFORE_TODAY),
+    daysAhead: Math.max(options.daysAhead, COMING_DAYS_AFTER_TODAY),
+  });
+  const first = addDays(today, -options.daysBack);
+  const last = addDays(today, options.daysAhead);
+  const days = allDays.filter(({ date }) => date >= first && date <= last);
+
+  const describer = new DayDescriber(today, locale, snowFormat, waterFormat);
+  const weekdays = new Intl.DateTimeFormat(locale.language, {
+    weekday: "narrow",
+    timeZone: "UTC",
+  });
+  const watering = summarizeWatering(
+    sumWater(allDays, today),
+    options.weeklyTargetMm ?? DEFAULT_WEEKLY_TARGET_MM[units],
+    waterFormat,
+  );
+
+  return {
+    today,
+    days: days.map((day) => ({
+      date: day.date,
+      weekday: weekdays.format(new Date(day.date)),
+      dayOfMonth: String(new Date(day.date).getUTCDate()),
+      isToday: day.date === today,
+      description: describer.describe(day),
+    })),
+    panels: panelKinds(options).map((kind) =>
+      createPanel(kind, days, kind === "snow" ? snowFormat : waterFormat),
+    ),
+    watering: options.showWatering ? watering : null,
+  };
+}

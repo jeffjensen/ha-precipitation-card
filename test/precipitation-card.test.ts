@@ -2,49 +2,559 @@
  * Tests the card element the way a dashboard uses it: configure it, add it to
  * the page, and read what it shows.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TEXT } from "../src/constants";
-import type { CardConfig } from "../src/home-assistant";
+import type { CardConfig, HomeAssistant } from "../src/home-assistant";
+import type { Readings } from "../src/precipitation";
 import { PrecipitationCard } from "../src/precipitation-card";
+import { SAMPLE_NOW, SAMPLE_READINGS } from "./sample-readings";
 
 // The browser creates only registered elements.
 customElements.define("test-precipitation-card", PrecipitationCard);
 
-function createCard(): PrecipitationCard {
-  return new PrecipitationCard();
+const CONFIG: CardConfig = { type: "custom:ha-precipitation-card" };
+
+function createHass(
+  unit: string,
+  language = "en",
+  numberFormat = "language",
+): HomeAssistant {
+  return {
+    config: { unit_system: { accumulated_precipitation: unit } },
+    locale: { language, number_format: numberFormat },
+  };
 }
 
+interface CardSetup {
+  readonly options?: Readonly<Record<string, unknown>>;
+  readonly hass?: HomeAssistant;
+  readonly readings?: Readings;
+}
+
+async function showCard({
+  options = {},
+  hass = createHass("in"),
+  readings = SAMPLE_READINGS,
+}: CardSetup = {}): Promise<PrecipitationCard> {
+  const card = new PrecipitationCard();
+  card.setConfig({ ...CONFIG, ...options });
+  card.hass = hass;
+  card.readings = readings;
+  document.body.append(card);
+  await card.updateComplete;
+  return card;
+}
+
+function findAll(card: PrecipitationCard, selector: string): HTMLElement[] {
+  return [...(card.shadowRoot?.querySelectorAll<HTMLElement>(selector) ?? [])];
+}
+
+function findChart(card: PrecipitationCard): HTMLElement {
+  const [chart] = findAll(card, ".days");
+  if (!chart) {
+    throw new Error("The card has no chart.");
+  }
+  return chart;
+}
+
+/** Only some of these events bubble, as in a browser. */
+function pointerEvent(type: string, pointerType: string): PointerEvent {
+  const bubbles = type === "pointerup";
+  return new PointerEvent(type, { pointerType, bubbles, composed: bubbles });
+}
+
+/** Reads the texts, with ordinary spaces and without the line breaks. */
+function textsOf(card: PrecipitationCard, selector: string): string[] {
+  return findAll(card, selector).map((element) =>
+    element.textContent.replaceAll(/\s+/g, " ").trim(),
+  );
+}
+
+function findDay(card: PrecipitationCard, dayOfMonth: string): HTMLElement {
+  const day = findAll(card, ".day").find(
+    (element) =>
+      element.querySelector(".day-of-month")?.textContent === dayOfMonth,
+  );
+  if (!day) {
+    throw new Error(`Found no day ${dayOfMonth}`);
+  }
+  return day;
+}
+
+/** Presses a key on the day with the focus. Tells whether the card used it. */
+function pressKey(card: PrecipitationCard, init: KeyboardEventInit): boolean {
+  const event = new KeyboardEvent("keydown", {
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  card.shadowRoot?.activeElement?.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: SAMPLE_NOW });
+});
+
 afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   document.body.replaceChildren();
 });
 
-describe("PrecipitationCard", () => {
-  it("shows the note inside a Home Assistant card", async () => {
-    const card = createCard();
-    card.setConfig({ type: "custom:ha-precipitation-card" });
+describe("PrecipitationCard without weather data", () => {
+  it("shows a note inside a Home Assistant card", async () => {
+    const card = new PrecipitationCard();
+    card.setConfig(CONFIG);
+    card.hass = createHass("in");
     document.body.append(card);
     await card.updateComplete;
 
-    const content = card.shadowRoot?.querySelector("ha-card .content");
-    expect(content?.textContent).toBe(TEXT.notReady);
+    expect(textsOf(card, "ha-card .content")).toEqual([TEXT.notReady]);
+    expect(findAll(card, ".day")).toHaveLength(0);
   });
 
   it.each([undefined, null, "text", 5, []])(
     "rejects the configuration %j",
     (config) => {
-      const card = createCard();
+      const card = new PrecipitationCard();
 
       expect(() => {
         card.setConfig(config as unknown as CardConfig);
       }).toThrow(TEXT.invalidConfig);
     },
   );
+});
 
-  it("tells the dashboard its size", () => {
-    const card = createCard();
+describe("PrecipitationCard size", () => {
+  it.each([
+    ["everything", {}, 10],
+    ["no snow", { show_snow: false }, 7],
+    ["no rain", { show_rain: false }, 7],
+    ["no summary", { show_watering: false }, 8],
+    ["only rain", { show_snow: false, show_watering: false }, 5],
+  ])("tells the dashboard the height for %s", (_name, options, rows) => {
+    const card = new PrecipitationCard();
+    card.setConfig({ ...CONFIG, ...options });
 
-    expect(card.getCardSize()).toBe(3);
+    expect(card.getCardSize()).toBe(rows);
+  });
+
+  it("has a size before the dashboard configures it", () => {
+    const card = new PrecipitationCard();
+
+    expect(card.getCardSize()).toBe(10);
     expect(card.getGridOptions()).toEqual({ columns: 12, min_columns: 6 });
+  });
+});
+
+describe("PrecipitationCard chart", () => {
+  it("shows the past days, today, and the forecast", async () => {
+    const card = await showCard();
+
+    const days = textsOf(card, ".day-of-month");
+    expect(days).toHaveLength(18);
+    expect(days.at(0)).toBe("15");
+    expect(days.at(-1)).toBe("1");
+    expect(textsOf(card, ".day.today .day-of-month")).toEqual(["25"]);
+  });
+
+  it("shows only the days that the options ask for", async () => {
+    const card = await showCard({ options: { days_back: 1, days_ahead: 0 } });
+
+    expect(textsOf(card, ".day-of-month")).toEqual(["24", "25"]);
+    // The summary still needs the whole week and the coming days.
+    expect(textsOf(card, ".fact").at(0)).toContain("0.95 in");
+    expect(textsOf(card, ".fact").at(1)).toContain("0.70 in");
+  });
+
+  it("uses the date at the location, not of UTC", async () => {
+    // 21:00 at the airport, but already the next day in UTC.
+    vi.setSystemTime(new Date("2026-12-26T02:00:00Z"));
+    const card = await showCard();
+
+    expect(textsOf(card, ".readout .title")).toEqual(["Today, Fri, Dec 25"]);
+  });
+
+  it("shows the weekday of each date, wherever the browser is", async () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    const card = await showCard();
+
+    const weekdays = textsOf(card, ".day-label span:first-child");
+    // The first day is Tuesday, December 15.
+    expect(weekdays.slice(0, 7)).toEqual(["T", "W", "T", "F", "S", "S", "M"]);
+  });
+
+  it("gives each bar the height of its own amount", async () => {
+    const card = await showCard();
+
+    const heightOf = (part: string) => {
+      const selector = `.day.today .plot.snow .bar.${part}`;
+      return Number.parseFloat(
+        findAll(card, selector).at(0)?.style.height ?? "",
+      );
+    };
+    // 1.4 in and 2.5 in, on an axis of 6 in.
+    expect(heightOf("observed")).toBeCloseTo(23.6, 1);
+    expect(heightOf("expected")).toBeCloseTo(41.3, 1);
+  });
+
+  it("draws one line for each step of the axis", async () => {
+    const card = await showCard();
+
+    const stepsOf = (kind: string) =>
+      findAll(card, `.day.today .plot.${kind}`)
+        .at(0)
+        ?.style.getPropertyValue("--steps");
+    expect(textsOf(card, ".axis-labels span")).toEqual(
+      ["0", "2", "4", "6"].concat(["0", "0.25", "0.5"]),
+    );
+    expect(stepsOf("snow")).toBe("3");
+    expect(stepsOf("rain")).toBe("2");
+  });
+
+  it("marks what stays visible on a narrow card", async () => {
+    const observedHours = SAMPLE_READINGS.observedHours.slice(0, -1);
+    const card = await showCard({
+      readings: { ...SAMPLE_READINGS, observedHours },
+    });
+
+    const dates = textsOf(card, ".day-label:not(.minor) .day-of-month");
+    expect(dates).toEqual(["16", "19", "22", "25", "28", "31"]);
+    expect(textsOf(card, ".value.largest")).toEqual(["5.5", "0.50"]);
+    expect(textsOf(card, ".value.unknown")).toEqual(["?", "?"]);
+  });
+
+  it("marks a label that needs a wide column", async () => {
+    const card = await showCard({
+      hass: createHass("mm"),
+      readings: { ...SAMPLE_READINGS, measuredSnowCm: new Map() },
+    });
+
+    const wide = textsOf(card, ".value.wide");
+    const others = textsOf(card, ".value:not(.wide)");
+    expect(wide.length).toBeGreaterThan(0);
+    expect(wide.every((label) => label.length > 4)).toBe(true);
+    expect(others.every((label) => label.length <= 4)).toBe(true);
+  });
+
+  it("marks the dates that stay on a very narrow column", async () => {
+    const card = await showCard();
+
+    const dates = textsOf(card, ".day-label.major .day-of-month");
+    expect(dates).toEqual(["16", "25"]);
+  });
+
+  it("shows snow and rain in the units of Home Assistant", async () => {
+    const imperial = await showCard();
+    const metric = await showCard({ hass: createHass("mm") });
+    const override = await showCard({ options: { units: "metric" } });
+
+    expect(textsOf(imperial, ".panel-title")).toEqual([
+      "Snow (in)",
+      "Rain (in)",
+    ]);
+    expect(textsOf(metric, ".panel-title")).toEqual(["Snow (cm)", "Rain (mm)"]);
+    expect(textsOf(override, ".panel-title")).toEqual([
+      "Snow (cm)",
+      "Rain (mm)",
+    ]);
+  });
+
+  it.each([
+    ["in", {}, "Weekly target 1.00 in"],
+    ["mm", {}, "Weekly target 25.0 mm"],
+    ["mm", { weekly_target: 2, weekly_target_unit: "in" }, "50.8 mm"],
+  ])(
+    "shows the target of a home that uses %s with %j",
+    async (unit, options, expected) => {
+      const card = await showCard({ hass: createHass(unit), options });
+
+      expect(textsOf(card, ".fact").at(-1)).toContain(expected);
+    },
+  );
+
+  it("can leave out the snow", async () => {
+    const card = await showCard({ options: { show_snow: false } });
+
+    expect(textsOf(card, ".panel-title")).toEqual(["Rain (in)"]);
+    expect(findAll(card, ".readout .snow")).toHaveLength(0);
+    expect(findAll(card, ".watering")).toHaveLength(1);
+    expect(textsOf(card, ".key")).toEqual(["Fell", "Forecast"]);
+    const chart = findAll(card, ".chart").at(0);
+    expect(chart?.getAttribute("aria-label")).not.toContain("Snow");
+    expect(findDay(card, "18").getAttribute("aria-label")).not.toContain(
+      "Snow",
+    );
+  });
+
+  it("can leave out the watering summary and keep the rain", async () => {
+    const card = await showCard({ options: { show_watering: false } });
+
+    expect(textsOf(card, ".panel-title")).toEqual(["Snow (in)", "Rain (in)"]);
+    expect(findAll(card, ".readout .rain")).toHaveLength(1);
+    expect(findAll(card, ".watering")).toHaveLength(0);
+  });
+
+  it("can leave out the rain and keep the watering summary", async () => {
+    const card = await showCard({ options: { show_rain: false } });
+
+    expect(textsOf(card, ".panel-title")).toEqual(["Snow (in)"]);
+    expect(findAll(card, ".readout .rain")).toHaveLength(0);
+    // The summary counts the rain, although the chart does not show it.
+    expect(textsOf(card, ".fact").at(0)).toBe("Last 7 days 0.95 in");
+    expect(textsOf(card, ".key")).toContain(TEXT.keyEstimated);
+  });
+
+  it("explains the mark of an estimate only when it uses it", async () => {
+    const estimated = await showCard();
+    const observedHours = SAMPLE_READINGS.observedHours.map((hour) => ({
+      ...hour,
+      waterMm: 0,
+    }));
+    const dry = await showCard({
+      readings: { ...SAMPLE_READINGS, observedHours },
+    });
+
+    expect(textsOf(estimated, ".key")).toEqual([
+      "Fell",
+      "Forecast",
+      "~ Estimated",
+    ]);
+    expect(textsOf(dry, ".key")).toEqual(["Fell", "Forecast"]);
+  });
+});
+
+describe("PrecipitationCard details", () => {
+  it("describes today until the user chooses a day", async () => {
+    const card = await showCard();
+
+    expect(textsOf(card, ".readout .title")).toEqual(["Today, Fri, Dec 25"]);
+    expect(textsOf(card, ".readout .snow")).toEqual([
+      "Snow 1.4 in so far (estimated), 2.5 in forecast",
+    ]);
+  });
+
+  it("describes the day under the mouse, and then today again", async () => {
+    const card = await showCard();
+
+    findDay(card, "18").dispatchEvent(pointerEvent("pointerenter", "mouse"));
+    await card.updateComplete;
+    expect(textsOf(card, ".readout")).toEqual([
+      "Fri, Dec 18 Snow 5.5 in (measured) Rain 0 in",
+    ]);
+    expect(textsOf(card, ".day.selected .day-of-month")).toEqual(["18"]);
+
+    findChart(card).dispatchEvent(pointerEvent("pointerleave", "mouse"));
+    await card.updateComplete;
+    expect(textsOf(card, ".readout .title")).toEqual(["Today, Fri, Dec 25"]);
+  });
+
+  it("describes the day that the user taps", async () => {
+    const card = await showCard();
+
+    findDay(card, "28").click();
+    await card.updateComplete;
+
+    expect(textsOf(card, ".readout .title")).toEqual(["Mon, Dec 28"]);
+  });
+
+  it("does not choose a day when a finger only touches it to scroll", async () => {
+    const card = await showCard();
+
+    findDay(card, "18").dispatchEvent(pointerEvent("pointerenter", "touch"));
+    await card.updateComplete;
+
+    expect(textsOf(card, ".readout .title")).toEqual(["Today, Fri, Dec 25"]);
+  });
+
+  it.each([
+    { gesture: "scrolls", types: ["pointerenter", "pointerleave"] },
+    { gesture: "presses long", types: ["pointerup", "pointerleave"] },
+  ])(
+    "keeps the chosen day when a finger $gesture on the chart",
+    async ({ types }) => {
+      const card = await showCard();
+      findDay(card, "28").click();
+
+      for (const type of types) {
+        const target =
+          type === "pointerleave" ? findChart(card) : findDay(card, "18");
+        target.dispatchEvent(pointerEvent(type, "touch"));
+      }
+      await card.updateComplete;
+
+      expect(textsOf(card, ".readout .title")).toEqual(["Mon, Dec 28"]);
+    },
+  );
+
+  it("keeps the day that the user taps while a mouse rests elsewhere", async () => {
+    const card = await showCard();
+    const day = findDay(card, "28");
+    day.click();
+
+    // The browser sends these after the tap, for the mouse.
+    day.dispatchEvent(new MouseEvent("mouseleave"));
+    findChart(card).dispatchEvent(new MouseEvent("mouseleave"));
+    findDay(card, "18").dispatchEvent(new MouseEvent("mouseenter"));
+    await card.updateComplete;
+    expect(textsOf(card, ".readout .title")).toEqual(["Mon, Dec 28"]);
+  });
+
+  it.each([
+    { pointerType: "touch", title: "Today, Fri, Dec 25" },
+    { pointerType: "pen", title: "Today, Fri, Dec 25" },
+    { pointerType: "mouse", title: "Mon, Dec 28" },
+  ])(
+    "describes $title after a $pointerType elsewhere",
+    async ({ pointerType, title }) => {
+      const card = await showCard();
+      findDay(card, "28").click();
+
+      document.body.dispatchEvent(pointerEvent("pointerup", pointerType));
+      await card.updateComplete;
+
+      expect(textsOf(card, ".readout .title")).toEqual([title]);
+    },
+  );
+
+  it("ignores taps while it is not on the page", async () => {
+    const card = await showCard();
+    findDay(card, "28").click();
+
+    card.remove();
+    document.body.dispatchEvent(pointerEvent("pointerup", "touch"));
+    document.body.append(card);
+    await card.updateComplete;
+
+    expect(textsOf(card, ".readout .title")).toEqual(["Mon, Dec 28"]);
+  });
+
+  it("moves between the days with the arrow keys", async () => {
+    const card = await showCard();
+    const press = async (key: string) => {
+      card.shadowRoot?.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true }),
+      );
+      await card.updateComplete;
+      return textsOf(card, ".readout .title").at(0);
+    };
+
+    // Only one day is in the tab order.
+    const [start, ...others] = findAll(card, '.day[tabindex="0"]');
+    expect(others).toHaveLength(0);
+    start?.focus();
+
+    expect(await press("ArrowLeft")).toBe("Thu, Dec 24");
+    expect(await press("ArrowRight")).toBe("Today, Fri, Dec 25");
+    expect(await press("Home")).toBe("Tue, Dec 15");
+    expect(await press("ArrowLeft")).toBe("Tue, Dec 15");
+    expect(await press("End")).toBe("Fri, Jan 1");
+    expect(await press("ArrowRight")).toBe("Fri, Jan 1");
+    expect(await press("a")).toBe("Fri, Jan 1");
+  });
+
+  it("keeps the page still only for the keys that it uses", async () => {
+    const card = await showCard();
+    findDay(card, "25").focus();
+
+    expect(pressKey(card, { key: "ArrowLeft" })).toBe(true);
+    expect(pressKey(card, { key: "ArrowDown" })).toBe(false);
+  });
+
+  it.each(["altKey", "ctrlKey", "metaKey", "shiftKey"])(
+    "leaves the shortcuts of the browser with %s alone",
+    async (modifier) => {
+      const card = await showCard();
+      findDay(card, "25").focus();
+
+      expect(pressKey(card, { key: "ArrowLeft", [modifier]: true })).toBe(
+        false,
+      );
+      expect(pressKey(card, { key: "Home", [modifier]: true })).toBe(false);
+      await card.updateComplete;
+      expect(textsOf(card, ".readout .title")).toEqual(["Today, Fri, Dec 25"]);
+    },
+  );
+
+  it("moves the way the arrow points in a right-to-left language", async () => {
+    const card = await showCard();
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({
+      direction: "rtl",
+    } as CSSStyleDeclaration);
+    const press = async (key: string) => {
+      pressKey(card, { key });
+      await card.updateComplete;
+      return textsOf(card, ".readout .title").at(0);
+    };
+    findDay(card, "25").focus();
+
+    // The days run from right to left, so the next day is on the left.
+    expect(await press("ArrowLeft")).toBe("Sat, Dec 26");
+    expect(await press("ArrowRight")).toBe("Today, Fri, Dec 25");
+    expect(await press("Home")).toBe("Tue, Dec 15");
+  });
+
+  it("gives every amount to screen readers", async () => {
+    const card = await showCard();
+
+    expect(textsOf(card, '[aria-current="date"] .day-of-month')).toEqual([
+      "25",
+    ]);
+    const label = findDay(card, "18").getAttribute("aria-label");
+    expect(label?.replaceAll("\u00a0", " ")).toBe(
+      "Fri, Dec 18. Snow: 5.5 in (measured). Rain: 0 in.",
+    );
+  });
+});
+
+describe("PrecipitationCard updates", () => {
+  it("draws again only when Home Assistant's settings change", async () => {
+    const card = await showCard();
+    const render = vi.spyOn(card, "render");
+
+    // Home Assistant sets a new object for each state change in the home.
+    card.hass = createHass("in");
+    await card.updateComplete;
+    expect(render).not.toHaveBeenCalled();
+
+    card.hass = createHass("mm");
+    await card.updateComplete;
+    expect(textsOf(card, ".panel-title").at(0)).toBe("Snow (cm)");
+
+    card.hass = createHass("mm", "de");
+    await card.updateComplete;
+    expect(textsOf(card, ".readout .title").at(0)).toContain("Fr");
+    expect(textsOf(card, ".fact").at(-1)).toContain("25,0 mm");
+
+    card.hass = createHass("mm", "de", "comma_decimal");
+    await card.updateComplete;
+    expect(textsOf(card, ".fact").at(-1)).toContain("25.0 mm");
+    expect(render).toHaveBeenCalledTimes(3);
+  });
+
+  it("moves to the new day after midnight, when the home changes", async () => {
+    const card = await showCard();
+
+    // 0:00 at the airport.
+    vi.setSystemTime(new Date("2026-12-26T05:00:00Z"));
+    card.hass = createHass("in");
+    await card.updateComplete;
+
+    expect(textsOf(card, ".readout .title")).toEqual(["Today, Sat, Dec 26"]);
+    expect(textsOf(card, ".day.today .day-of-month")).toEqual(["26"]);
+  });
+
+  it("forgets the chosen day when the options no longer show it", async () => {
+    const card = await showCard();
+    findDay(card, "15").click();
+    await card.updateComplete;
+
+    card.setConfig({ ...CONFIG, days_back: 2 } as CardConfig);
+    await card.updateComplete;
+
+    expect(textsOf(card, ".readout .title")).toEqual(["Today, Fri, Dec 25"]);
   });
 });
