@@ -1,0 +1,162 @@
+/**
+ * Tests the form that Home Assistant's card editor shows for the options.
+ */
+import { describe, expect, it } from "vitest";
+
+import { createConfigForm, createStubConfig } from "../src/card-editor";
+import { parseConfig } from "../src/config";
+import { OPTION } from "../src/constants";
+import type { FormField, FormSection } from "../src/home-assistant";
+
+const TYPE = "custom:ha-precipitation-card";
+
+const form = createConfigForm();
+
+function isSection(item: FormField | FormSection): item is FormSection {
+  return "schema" in item;
+}
+
+const items = form.schema.flatMap((item) =>
+  isSection(item) ? [item, ...item.schema] : [item],
+);
+const fields = form.schema.flatMap((item) =>
+  isSection(item) ? item.schema : [item],
+);
+
+function findField(name: string): FormField {
+  const field = fields.find((candidate) => candidate.name === name);
+  if (!field) {
+    throw new Error(`Found no field ${name}`);
+  }
+  return field;
+}
+
+describe("createConfigForm", () => {
+  it("has one field for every option", () => {
+    const names = fields.map(({ name }) => name);
+    const options = Object.values(OPTION);
+
+    expect(names).toHaveLength(options.length);
+    expect(new Set(names)).toEqual(new Set(options));
+  });
+
+  it("gives every field and section a label", () => {
+    for (const item of items.filter(({ name }) => name !== "")) {
+      expect(form.computeLabel(item), item.name).toBeTruthy();
+    }
+  });
+
+  it("keeps the values of its sections at the top of the configuration", () => {
+    for (const section of form.schema.filter(isSection)) {
+      expect(section.name === "" || section.flatten, section.name).toBe(true);
+    }
+  });
+
+  it("shows the same defaults as the card uses", () => {
+    const defaults = fields.flatMap(({ name, default: value }) =>
+      value === undefined ? [] : [[name, value]],
+    );
+
+    expect(defaults).toHaveLength(5);
+    expect(
+      parseConfig({ type: TYPE, ...Object.fromEntries(defaults) }),
+    ).toEqual(parseConfig({ type: TYPE }));
+  });
+
+  it.each([OPTION.daysBack, OPTION.daysAhead])(
+    "offers for %s only what the card accepts",
+    (name) => {
+      const { selector } = findField(name);
+      if (!("number" in selector)) {
+        throw new Error("Expected a number field");
+      }
+      const { min = 0, max = 0 } = selector.number;
+
+      expect(() => parseConfig({ [name]: min })).not.toThrow();
+      expect(() => parseConfig({ [name]: max })).not.toThrow();
+      expect(() => parseConfig({ [name]: max + 1 })).toThrow(name);
+    },
+  );
+
+  it("offers every unit that the card accepts", () => {
+    const valuesOf = (name: string) => {
+      const { selector } = findField(name);
+      return "select" in selector
+        ? selector.select.options.map(({ value }) => value)
+        : [];
+    };
+
+    expect(valuesOf(OPTION.units)).toEqual(["auto", "inches", "metric"]);
+    expect(valuesOf(OPTION.weeklyTargetUnit)).toEqual(["in", "mm"]);
+  });
+
+  it("has a switch each for the snow, the rain, and the summary", () => {
+    const switches = fields.filter(({ selector }) => "boolean" in selector);
+
+    expect(switches.map((field) => form.computeLabel(field))).toEqual([
+      "Show snow",
+      "Show rain",
+      "Show the summary for watering",
+    ]);
+  });
+
+  it("asks for the target only when the card shows the summary", () => {
+    const showsSummary = {
+      field: OPTION.showWatering,
+      operator: "not_eq",
+      value: false,
+    };
+
+    expect(findField(OPTION.weeklyTargetUnit).visible).toContainEqual(
+      showsSummary,
+    );
+    expect(findField(OPTION.weeklyTarget).visible).toContainEqual(showsSummary);
+  });
+
+  it("asks for the unit before the target", () => {
+    // A target that is there already stays visible, even without a unit.
+    expect(findField(OPTION.weeklyTarget).visible).toContainEqual({
+      condition: "or",
+      conditions: [
+        { field: OPTION.weeklyTargetUnit, operator: "exists" },
+        { field: OPTION.weeklyTarget, operator: "exists" },
+      ],
+    });
+  });
+
+  it("accepts a small target, but not 0", () => {
+    const { selector } = findField(OPTION.weeklyTarget);
+    const smallest = "number" in selector && selector.number.min;
+
+    expect(smallest).toBeGreaterThan(0);
+    expect(smallest).toBeLessThanOrEqual(0.01);
+  });
+
+  it("keeps the map closed until the user opens it", () => {
+    const section = items.find(({ name }) => name === "location_section");
+
+    expect(section).toMatchObject({ type: "expandable" });
+    expect(section).not.toHaveProperty("expanded");
+  });
+
+  it("explains where the location comes from", () => {
+    const section = items.find(({ name }) => name === "location_section");
+    if (!section) {
+      throw new Error("Found no section for the location");
+    }
+
+    expect(form.computeHelper(section)).toContain("home location");
+    expect(form.computeHelper(findField(OPTION.showSnow))).toBeUndefined();
+  });
+});
+
+describe("createStubConfig", () => {
+  it("shows a new card with the units of Home Assistant", () => {
+    const stub = createStubConfig();
+
+    expect(stub).toEqual({ units: "auto" });
+    expect(parseConfig({ type: TYPE, ...stub })).toEqual(
+      parseConfig({ type: TYPE }),
+    );
+  });
+});

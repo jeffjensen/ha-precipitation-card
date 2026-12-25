@@ -29,6 +29,37 @@ export const OPTION = {
   weeklyTargetUnit: "weekly_target_unit",
 } as const;
 
+/** Texts that the card's editor shows. */
+export const EDITOR_TEXT = {
+  labels: {
+    location_section: "Location",
+    [OPTION.location]: "Place",
+    [OPTION.daysBack]: "Days before today",
+    [OPTION.daysAhead]: "Days of forecast",
+    [OPTION.showSnow]: "Show snow",
+    [OPTION.showRain]: "Show rain",
+    [OPTION.showWatering]: "Show the summary for watering",
+    [OPTION.units]: "Units",
+    [OPTION.weeklyTargetUnit]: "Unit of the weekly target",
+    [OPTION.weeklyTarget]: "Weekly target of rain and melted snow",
+  },
+  helpers: {
+    location_section:
+      "The card uses the home location of Home Assistant until another place " +
+      "is set here. To use the home location again, clear the latitude and " +
+      "the longitude.",
+    [OPTION.weeklyTargetUnit]:
+      "Without a target, the card uses 1 inch or 25 millimeters.",
+  },
+  units: {
+    auto: "Same as Home Assistant",
+    inches: "Inches",
+    metric: "Millimeters of rain and centimeters of snow",
+  },
+  targetUnits: { in: "Inches", mm: "Millimeters" },
+  notPositive: "Enter a number above 0.",
+} as const;
+
 /** Texts that the card shows. */
 export const TEXT = {
   notReady: "This card is in development and does not show weather data yet.",
