@@ -1,0 +1,23 @@
+# Spelling check for the code, the comments, and the documents.
+version: "0.2"
+language: en-US
+ignorePaths:
+  - .git/
+  - coverage/
+  - dist/
+  - node_modules/
+  - package-lock.json
+words:
+  - adoc
+  - Asciidoctor
+  - bugtraq
+  - dbaeumer
+  - esbenp
+  - eslintcache
+  - jeffjensen
+  - loglinkregex
+  - logregex
+  - lovelace
+  - outfile
+  - runem
+  - tseslint

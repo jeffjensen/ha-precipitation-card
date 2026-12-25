@@ -15,17 +15,8 @@ days, and how much to expect in the coming days.
 
 ## Development
 
-The tools need [Node.js](https://nodejs.org/) 22.22.2 or later in version 22, or
-24.15 or later.
-
-```shell
-npm ci
-npm run format
-```
-
-`npm run format` formats the files, and `npm run format:check` only checks them.
-VS Code offers the extensions that this project uses, and on each save formats
-the files that Prettier supports.
+[Develop the card](docs/development.adoc) explains how to set up a computer, run
+the checks, and build the card.
 
 ## License
 
