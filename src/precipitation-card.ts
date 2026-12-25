@@ -12,12 +12,18 @@ import {
 } from "lit";
 
 import { type CalendarDate, localDate } from "./calendar";
+import { createConfigForm, createStubConfig } from "./card-editor";
 import { type CardView, createCardView } from "./card-view";
 import type { PanelKind } from "./chart-model";
 import { chartStyles, renderChart } from "./chart-template";
 import { type CardOptions, parseConfig } from "./config";
 import { TEXT } from "./constants";
-import type { CardConfig, GridOptions, HomeAssistant } from "./home-assistant";
+import type {
+  CardConfig,
+  ConfigForm,
+  GridOptions,
+  HomeAssistant,
+} from "./home-assistant";
 import type { Readings } from "./precipitation";
 import type { WateringSummary } from "./watering-summary";
 
@@ -118,6 +124,16 @@ export class PrecipitationCard extends LitElement {
       }
     `,
   ];
+
+  /** Home Assistant creates the card's editor from this. */
+  static getConfigForm(): ConfigForm {
+    return createConfigForm();
+  }
+
+  /** Home Assistant adds these options to a new card. */
+  static getStubConfig(): Readonly<Record<string, unknown>> {
+    return createStubConfig();
+  }
 
   /** Home Assistant sets this, and sets it again after each change. */
   declare hass: HomeAssistant | undefined;
