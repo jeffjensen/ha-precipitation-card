@@ -1,0 +1,80 @@
+= Run the dbUnit skills on the card
+
+The skills of the https://github.com/dbunit/dbunit-claude-plugin[dbUnit Claude plugin] review this repository too.
+They expect a Maven project of dbUnit, and this document says what is different here.
+The plugin has no file for this repository, because the card is not a part of dbUnit.
+
+== The repository
+
+* *Kind.* The card is a Lit web component in TypeScript, and npm builds and tests it.
+There is no Java code, no `pom.xml`, no `changes.xml`, no database, and no documentation site.
+* *GitHub.* The scripts look for a repository of `dbunit`.
+Pass `--gh-repo jeffjensen/ha-precipitation-card` to each script that reads or changes GitHub.
+* *Layout.* `src` has the card, `test` has its tests, and `scripts` has the build and the check of the documents.
+* *Releases.* There is none yet, so no code counts as released, and the base of a branch is its fork point from `main`.
+The release tags will be `hapc-<x.y.z>`.
+Minor releases will come from `main`, and patch releases from `releases/<x.y>.x`.
+* *Issues.* The labels are the default ones of GitHub, and there are no milestones and no project board yet.
+`create_issue.py` stops without an open milestone, so ask the maintainer before the first issue.
+`issue_status.py` stops without a release tag, so check the issues by hand until the first release.
+
+== The checks
+
+* *Rules.* Run `check_rules.py` without `--skip`: its rules for Java, `changes.xml`, and the site find nothing to check.
+It does not check the comments, the texts of the card, and the documents, so read those by eye.
+* *Credits.* `credit_check.py` does not apply, because it reads the `pom.xml` and the `changes.xml`.
+* *While working.* `npx vitest run test/units.test.ts` runs one test file.
+See link:development.adoc[Develop the card] for the other commands.
+* *CI.* `ci.yml` runs `npm run check` on Linux and on Windows, for a pull request and for a push to `main`.
+A push to another branch without a pull request has no run, but the workflow can start by hand.
+Pass `--workflow ci.yml` to `ci_summary.py`.
+It does not know the cause of a failed check, but each line of the log starts with the name of its check.
+CI does not test a real Home Assistant or any browser.
+
+To check the tip of a branch, use `verify_copy.sh` with these steps.
+The first one is necessary, because the check of the documents asks Git for its files:
+
+[source,shell]
+----
+verify_copy.sh . <work dir> <name> \
+  "git=git init -q && git add -A" \
+  "install=npm ci --prefer-offline" \
+  "check=npm run check"
+----
+
+To check each commit of a rewritten branch, install the packages in the worktree first:
+
+[source,shell]
+----
+git -C <clone> worktree add --detach <worktree>
+(cd <worktree> && npm ci)
+export SQUASH_BUILD_CMD="npm run check"
+compile_changed.sh <clone> <worktree> <list of commits> <result file>
+----
+
+Compare the number in its last line, such as "OK: 9 of 9", with the number of commits.
+A version of the script that gives the build its own input checks only the first commit, because npm reads the rest of the list.
+
+== Probes and sweeps
+
+* *Probes.* `snapshot.sh` and `run_probe.py` need Maven and Java.
+Use a clone at the commit instead, and run `npm ci` in it.
+Write the probes in TypeScript, and run them with a Vitest configuration of their own.
+Set `silent: false` and `reporters: ["verbose"]` there, because the default reporter hides what a passing test prints.
+* *Layout.* happy-dom calculates no sizes, so measure the layout in a real browser, such as Edge with `--headless=new --dump-dom`.
+* *Time zones.* Run the tests with `TZ` set to `America/Los_Angeles`, `Pacific/Kiritimati`, and `Asia/Kolkata`.
+The days depend on the time zone of the location, never on that of the computer.
+* *Mutations.* `mutsweep.py` needs Maven, so change one line in memory with a Vite plugin, or in a copy.
+Set `fsModuleCache: false`, because Vitest keeps the changed files in `node_modules/.vitest-cache`, and the next run would use them.
+Run all tests once without a change as a control.
+* *Stale names.* `retired_names.py` reads only Java code, so use `git grep`.
+
+== What reviews keep finding
+
+* An amount that nobody reported is `null`, never 0.
+* A sum of decimal amounts is not exact, and `toFixed` and `Math.round(x / 0.1)` round a half such as 0.15 the wrong way.
+Round with `Intl.NumberFormat`, as the text of the card does, and compare the rounded amounts.
+* Browsers disagree on the order of a whole date, so read its parts with `formatToParts`.
+* Each text of the card is in `src/constants.ts`.
+* Invented weather stays in `test`, so that no dashboard can show it.
+* The locations in tests, examples, and documents are those of public airports, never a home.
