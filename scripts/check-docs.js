@@ -3,7 +3,7 @@
  * without a warning. With `--write`, it fixes the format instead.
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 import { LoggerManager, MemoryLogger, convert } from "@asciidoctor/core";
 
@@ -11,14 +11,16 @@ import { formatAdoc } from "./lib/adoc-format.js";
 
 const write = process.argv.includes("--write");
 
-// Git lists the files, so created and ignored folders are left out.
-const files = execFileSync(
+// Git lists the files, so created and ignored folders are left out. Without -z,
+// it would escape the letters outside ASCII in a name.
+const listed = execFileSync(
   "git",
-  ["ls-files", "--cached", "--others", "--exclude-standard", "*.adoc"],
+  ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.adoc"],
   { encoding: "utf8" },
-)
-  .split("\n")
-  .filter(Boolean);
+).split("\0");
+
+// Git still lists a deleted file until someone stages the change.
+const files = listed.filter((file) => existsSync(file));
 
 /** @type {string[]} */
 const problems = [];
