@@ -25,8 +25,8 @@ It does not check the comments, the texts of the card, and the documents, so rea
 * *Credits.* `credit_check.py` does not apply, because it reads the `pom.xml` and the `changes.xml`.
 * *While working.* `npx vitest run test/units.test.ts` runs one test file.
 See link:development.adoc[Develop the card] for the other commands.
-* *CI.* `ci.yml` runs `npm run check` on Linux and on Windows, for a pull request and for a push to `main`.
-A push to another branch without a pull request has no run, but the workflow can start by hand.
+* *CI.* `ci.yml` runs `npm run check` on Linux and on Windows, for a push to any branch and for a pull request from a fork.
+A pull request from this repository shows the run of its last push, and its own run is skipped.
 Pass `--workflow ci.yml` to `ci_summary.py`.
 It does not know the cause of a failed check, but each line of the log starts with the name of its check.
 CI does not test a real Home Assistant or any browser.
