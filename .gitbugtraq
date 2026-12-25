@@ -1,0 +1,4 @@
+[bugtraq "GitHub Issues"]
+	url = https://github.com/jeffjensen/ha-precipitation-card/issues/%BUGID%
+	loglinkregex = Refs: \\d+
+	logregex = \\d+

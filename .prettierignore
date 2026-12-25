@@ -1,0 +1,4 @@
+# Files that Prettier leaves alone: created files, and the npm lock file.
+dist/
+coverage/
+package-lock.json

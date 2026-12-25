@@ -1,0 +1,8 @@
+# Files that the tools create, and that nobody commits.
+node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+.eslintcache
+.cspellcache

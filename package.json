@@ -1,0 +1,22 @@
+{
+  "name": "ha-precipitation-card",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Home Assistant dashboard card that shows daily snow and rain for the past days and the forecast",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeffjensen/ha-precipitation-card.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": "^22.22.2 || >=24.15.0"
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}
