@@ -1,9 +1,9 @@
 /**
  * Keeps the weather of each place up to date while a card shows it. All cards
- * of a page that show the same place share one feed, so that the services get
- * each request only once.
+ * of a page that show the same place from the same sources share one feed, so
+ * that the services get each request only once.
  */
-import type { Coordinates } from "./config";
+import type { Coordinates, SourceChoices } from "./config";
 import { CARD_TAG } from "./constants";
 import { describeLoadFailure } from "./load-failure";
 import {
@@ -36,7 +36,8 @@ function nextObservationsMs(moment: Date): number {
 
 export class WeatherFeed {
   readonly #place: Coordinates;
-  readonly #placeKey: string;
+  readonly #choices: SourceChoices;
+  readonly #key: string;
   readonly #loader: WeatherLoader;
   readonly #storage: WeatherStorage;
   readonly #listeners = new Set<Listener>();
@@ -49,15 +50,17 @@ export class WeatherFeed {
 
   constructor(
     place: Coordinates,
-    placeKey: string,
+    choices: SourceChoices,
+    key: string,
     loader: WeatherLoader,
     storage: WeatherStorage,
   ) {
     this.#place = place;
-    this.#placeKey = placeKey;
+    this.#choices = choices;
+    this.#key = key;
     this.#loader = loader;
     this.#storage = storage;
-    this.#weather = storage.read(placeKey);
+    this.#weather = storage.read(key);
   }
 
   /** The last weather, or `null` before the first one. */
@@ -136,14 +139,19 @@ export class WeatherFeed {
     this.#isLoading = true;
     this.#lastAttemptMs = Date.now();
     try {
-      const updates = this.#loader.load(this.#place, new Date(), this.#weather);
+      const updates = this.#loader.load(
+        this.#place,
+        this.#choices,
+        new Date(),
+        this.#weather,
+      );
       for await (const weather of updates) {
         this.#weather = weather;
         this.#failure = null;
         this.#notify();
       }
       if (this.#weather) {
-        this.#storage.write(this.#placeKey, this.#weather);
+        this.#storage.write(this.#key, this.#weather);
       }
     } catch (error) {
       console.warn(`${CARD_TAG}: Could not load the weather.`, error);
@@ -179,15 +187,28 @@ export class WeatherFeeds {
   /**
    * Returns the feed of a place. It rounds the place, so that the services do
    * not learn the exact location.
+   *
+   * Other choices have a feed of their own, so that a card never shows stored
+   * data of a service that its user turned off.
    */
-  feedFor({ latitude, longitude }: Coordinates): WeatherFeed {
+  feedFor(
+    { latitude, longitude }: Coordinates,
+    choices: SourceChoices,
+  ): WeatherFeed {
     const place = { latitude: round(latitude), longitude: round(longitude) };
-    const key = `${String(place.latitude)},${String(place.longitude)}`;
+    const { forecast, past, snow } = choices;
+    const key = [place.latitude, place.longitude, forecast, past, snow].join();
     const existing = this.#feeds.get(key);
     if (existing) {
       return existing;
     }
-    const feed = new WeatherFeed(place, key, this.#loader, this.#storage);
+    const feed = new WeatherFeed(
+      place,
+      choices,
+      key,
+      this.#loader,
+      this.#storage,
+    );
     this.#feeds.set(key, feed);
     return feed;
   }

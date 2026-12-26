@@ -28,6 +28,9 @@ export const OPTION = {
   units: "units",
   weeklyTarget: "weekly_target",
   weeklyTargetUnit: "weekly_target_unit",
+  forecastSource: "forecast_source",
+  pastSource: "past_source",
+  snowSource: "snow_source",
 } as const;
 
 /** The names and the addresses of the weather services, for the credits. */
@@ -59,6 +62,10 @@ export const EDITOR_TEXT = {
     [OPTION.units]: "Units",
     [OPTION.weeklyTargetUnit]: "Unit of the weekly target",
     [OPTION.weeklyTarget]: "Weekly target of rain and melted snow",
+    sources_section: "Weather sources",
+    [OPTION.forecastSource]: "Forecast",
+    [OPTION.pastSource]: "Rain and melted snow of the past days",
+    [OPTION.snowSource]: "Snow of the past days",
   },
   helpers: {
     location_section:
@@ -67,6 +74,16 @@ export const EDITOR_TEXT = {
       "the longitude.",
     [OPTION.weeklyTargetUnit]:
       "Without a target, the card uses 1 inch or 25 millimeters.",
+    sources_section:
+      "Automatic uses the services that cover the location. Outside the " +
+      "United States, that is always Open-Meteo.",
+    [OPTION.forecastSource]:
+      "Automatic: the National Weather Service in the United States.",
+    [OPTION.pastSource]:
+      "Automatic: radar and rain gauges in the lower 48 states.",
+    [OPTION.snowSource]:
+      "Automatic: the reports of stations within 3 miles (5 km) in the " +
+      "United States, or else an estimate.",
   },
   units: {
     auto: "Same as Home Assistant",
@@ -74,6 +91,11 @@ export const EDITOR_TEXT = {
     metric: "Millimeters of rain and centimeters of snow",
   },
   targetUnits: { in: "Inches", mm: "Millimeters" },
+  waterSources: { auto: "Automatic", open_meteo: "Open-Meteo" },
+  snowSources: {
+    auto: "Automatic",
+    estimate: "Estimate from water and temperature",
+  },
   notPositive: "Enter a number above 0.",
 } as const;
 

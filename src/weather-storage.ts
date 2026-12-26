@@ -81,19 +81,19 @@ export class WeatherStorage {
   }
 
   /** Returns the last weather, or `null` when there is none of this week. */
-  read(placeKey: string): Weather | null {
+  read(feedKey: string): Weather | null {
     try {
-      return this.#readRecent(this.#open(), KEY_PREFIX + placeKey);
+      return this.#readRecent(this.#open(), KEY_PREFIX + feedKey);
     } catch {
       return null;
     }
   }
 
-  write(placeKey: string, weather: Weather): void {
+  write(feedKey: string, weather: Weather): void {
     try {
       const storage = this.#open();
       this.#removeOld(storage);
-      storage.setItem(KEY_PREFIX + placeKey, JSON.stringify(pack(weather)));
+      storage.setItem(KEY_PREFIX + feedKey, JSON.stringify(pack(weather)));
     } catch {
       // The card still has the weather until the user leaves the page.
     }

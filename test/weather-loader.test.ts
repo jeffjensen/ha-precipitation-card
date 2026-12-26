@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { SourceChoices } from "../src/config";
 import type { HourlyWeather } from "../src/precipitation";
 import {
   type Weather,
@@ -13,6 +14,11 @@ import {
 } from "../src/weather-loader";
 
 const PLACE = { latitude: 42.94, longitude: -78.73 };
+const AUTOMATIC: SourceChoices = {
+  forecast: "auto",
+  past: "auto",
+  snow: "auto",
+};
 
 /** 11:20 in Buffalo. */
 const NOW = new Date("2026-12-26T16:20:00Z");
@@ -62,11 +68,13 @@ function createSources(timeZone = "America/New_York") {
 async function loadAll(
   sources: WeatherSources,
   previous: Weather | null = null,
+  choices = AUTOMATIC,
   now = NOW,
 ): Promise<Weather[]> {
   const updates: Weather[] = [];
   for await (const weather of new WeatherLoader(sources).load(
     PLACE,
+    choices,
     now,
     previous,
   )) {
@@ -78,8 +86,9 @@ async function loadAll(
 async function loadLast(
   sources: WeatherSources,
   previous: Weather | null = null,
+  choices = AUTOMATIC,
 ): Promise<Weather> {
-  const last = (await loadAll(sources, previous)).at(-1);
+  const last = (await loadAll(sources, previous, choices)).at(-1);
   if (!last) {
     throw new Error("The loader gave no weather.");
   }
@@ -149,7 +158,7 @@ describe("WeatherLoader in the lower 48 states", () => {
   it("counts an hour as forecast until the services have it", async () => {
     // The services do not know yet what fell from 15:00 to 16:00.
     const now = new Date("2026-12-26T16:14:00Z");
-    const updates = await loadAll(createSources(), null, now);
+    const updates = await loadAll(createSources(), null, AUTOMATIC, now);
     const readings = updates.at(-1)?.readings;
 
     expect(readings?.observedUntil).toEqual(new Date("2026-12-26T15:00:00Z"));
@@ -165,7 +174,12 @@ describe("WeatherLoader in the lower 48 states", () => {
         answer = resolve;
       }),
     );
-    const updates = new WeatherLoader(sources).load(PLACE, NOW, null);
+    const updates = new WeatherLoader(sources).load(
+      PLACE,
+      AUTOMATIC,
+      NOW,
+      null,
+    );
 
     const first = await updates.next();
     expect(first.value?.readings.measuredSnowCm.size).toBe(0);
@@ -196,6 +210,68 @@ describe("WeatherLoader in the lower 48 states", () => {
     sources.loadSnowReports.mockResolvedValue(new Map());
 
     const weather = await loadLast(sources);
+
+    expect(weather.sources).toEqual(["openMeteo"]);
+    expect(weather.failedSources).toEqual([]);
+  });
+});
+
+describe("WeatherLoader with the choices of the user", () => {
+  it("uses the forecast of Open-Meteo", async () => {
+    const sources = createSources();
+    const choices: SourceChoices = { ...AUTOMATIC, forecast: "open_meteo" };
+
+    const weather = await loadLast(sources, null, choices);
+
+    expect(weather.readings.forecastHours).toEqual(MODEL_HOURS.slice(1));
+    expect(weather.sources).toEqual([
+      "openMeteo",
+      "iowaState",
+      "acis",
+      "cocorahs",
+    ]);
+    expect(sources.loadForecast).not.toHaveBeenCalled();
+  });
+
+  it("uses the past water of Open-Meteo", async () => {
+    const sources = createSources();
+    const choices: SourceChoices = { ...AUTOMATIC, past: "open_meteo" };
+
+    const weather = await loadLast(sources, null, choices);
+
+    expect(weather.readings.observedWaterMm.size).toBe(0);
+    expect(weather.readings.measuredSnowCm).toBe(SNOW);
+    expect(weather.sources).not.toContain("iowaState");
+    expect(sources.loadPastWater).not.toHaveBeenCalled();
+  });
+
+  it("estimates the snow", async () => {
+    const sources = createSources();
+    const choices: SourceChoices = { ...AUTOMATIC, snow: "estimate" };
+
+    const weather = await loadLast(sources, null, choices);
+
+    expect(weather.readings.measuredSnowCm.size).toBe(0);
+    expect(weather.readings.observedWaterMm).toBe(WATER);
+    expect(weather.sources).toEqual([
+      "openMeteo",
+      "weatherService",
+      "iowaState",
+    ]);
+    expect(sources.loadSnowReports).not.toHaveBeenCalled();
+  });
+
+  it("does not report a service that is off as failed", async () => {
+    const sources = createSources();
+    sources.loadForecast.mockImplementation(fails);
+    sources.loadPastWater.mockImplementation(fails);
+    sources.loadSnowReports.mockImplementation(fails);
+
+    const weather = await loadLast(sources, null, {
+      forecast: "open_meteo",
+      past: "open_meteo",
+      snow: "estimate",
+    });
 
     expect(weather.sources).toEqual(["openMeteo"]);
     expect(weather.failedSources).toEqual([]);

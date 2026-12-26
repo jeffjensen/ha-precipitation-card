@@ -6,8 +6,10 @@ import {
   DAYS_AHEAD,
   DAYS_BACK,
   type DaysLimit,
+  SNOW_SOURCES,
   TARGET_UNITS,
   UNITS_SETTINGS,
+  WATER_SOURCES,
 } from "./config";
 import { EDITOR_TEXT, OPTION } from "./constants";
 import type {
@@ -96,6 +98,32 @@ function createTargetSection(): FormSection {
   };
 }
 
+function createSourcesSection(): FormSection {
+  const { waterSources, snowSources } = EDITOR_TEXT;
+  return {
+    // Most users keep the automatic choice, so the section stays closed.
+    name: "sources_section",
+    type: "expandable",
+    flatten: true,
+    schema: [
+      {
+        name: OPTION.forecastSource,
+        selector: createDropdown(WATER_SOURCES, waterSources),
+      },
+      {
+        name: OPTION.pastSource,
+        selector: createDropdown(WATER_SOURCES, waterSources),
+      },
+      // A report of snow also changes the rain of the day, so a card that shows
+      // only rain needs this choice too.
+      {
+        name: OPTION.snowSource,
+        selector: createDropdown(SNOW_SOURCES, snowSources),
+      },
+    ],
+  };
+}
+
 export function createConfigForm(): ConfigForm {
   return {
     schema: [
@@ -114,6 +142,7 @@ export function createConfigForm(): ConfigForm {
         selector: createDropdown(UNITS_SETTINGS, EDITOR_TEXT.units),
       },
       createTargetSection(),
+      createSourcesSection(),
     ],
     computeLabel: ({ name }) => LABELS[name],
     computeHelper: ({ name }) => HELPERS[name],
@@ -122,8 +151,13 @@ export function createConfigForm(): ConfigForm {
 
 /**
  * Returns the options of a new card. A list in the form cannot show a default,
- * so the units are in the configuration from the start.
+ * so the values of the lists are in the configuration from the start.
  */
 export function createStubConfig(): Readonly<Record<string, unknown>> {
-  return { [OPTION.units]: "auto" };
+  return {
+    [OPTION.units]: "auto",
+    [OPTION.forecastSource]: "auto",
+    [OPTION.pastSource]: "auto",
+    [OPTION.snowSource]: "auto",
+  };
 }

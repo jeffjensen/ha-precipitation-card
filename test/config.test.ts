@@ -20,6 +20,7 @@ describe("parseConfig", () => {
       showWatering: true,
       units: "auto",
       weeklyTargetMm: null,
+      sources: { forecast: "auto", past: "auto", snow: "auto" },
     });
   });
 
@@ -36,6 +37,9 @@ describe("parseConfig", () => {
       units: "metric",
       weekly_target: 30,
       weekly_target_unit: "mm",
+      forecast_source: "open_meteo",
+      past_source: "open_meteo",
+      snow_source: "estimate",
     });
 
     expect(config).toEqual({
@@ -48,6 +52,7 @@ describe("parseConfig", () => {
       showWatering: true,
       units: "metric",
       weeklyTargetMm: 30,
+      sources: { forecast: "open_meteo", past: "open_meteo", snow: "estimate" },
     });
   });
 
@@ -136,6 +141,15 @@ describe("parseConfig", () => {
       "Turn on snow or rain: set show_snow or show_rain to true.",
     ],
     [{ units: "feet" }, "units must be one of: auto, inches, metric."],
+    [
+      { forecast_source: "acis" },
+      "forecast_source must be one of: auto, open_meteo.",
+    ],
+    [{ past_source: true }, "past_source must be one of: auto, open_meteo."],
+    [
+      { snow_source: "open_meteo" },
+      "snow_source must be one of: auto, estimate.",
+    ],
     [
       { weekly_target: -1, weekly_target_unit: "in" },
       "weekly_target must be a number above 0.",

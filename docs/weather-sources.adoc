@@ -33,6 +33,35 @@ When a service of the United States does not answer, the card says so, and tries
 Until then, it keeps the earlier amounts of the days that are over, and uses Open-Meteo for the rest.
 Without Open-Meteo, the card shows its last weather, the time of it, and why it could not load a newer one.
 
+== Choose the services
+
+The options of the card can turn off each service of the United States:
+
+[cols="1,2,2"]
+|===
+|Option |`auto`, the default |The other choice
+
+|`forecast_source`
+|The National Weather Service, then Open-Meteo
+|`open_meteo`: only Open-Meteo
+
+|`past_source`
+|Iowa State University, or else Open-Meteo
+|`open_meteo`: only Open-Meteo
+
+|`snow_source`
+|The reports of ACIS, or else an estimate
+|`estimate`: only an estimate, from water and temperature
+|===
+
+The card does not ask a service that is turned off, so the service does not learn the place.
+Open-Meteo is always on, because the temperature and the time zone come from it.
+Outside the United States, the options change nothing.
+
+In the comparisons below, the services of the United States were closer to the measured amounts than Open-Meteo or an estimate.
+For the forecast, that is the model behind the forecast of the National Weather Service, not the forecast itself.
+Open-Meteo saw more of the snowy days in advance, but with more false alarms.
+
 == Why these services
 
 === Rain
@@ -108,7 +137,7 @@ The card sends the latitude and the longitude, rounded to two decimals, which is
 As with every website, a service also sees the IP address.
 
 The card asks once an hour while a dashboard shows it, 15 to 20 minutes after the full hour, and keeps the last weather in the storage of the browser.
-All cards of a dashboard with the same place share the answers.
+All cards of a dashboard with the same place and the same services share the answers.
 
 == Terms
 
@@ -127,4 +156,7 @@ See its https://www.weather.gov/disclaimer[terms].
 
 Each service has its own file in `src/sources`, and returns the types of `src/precipitation.ts`.
 `WEATHER_SOURCES` in `src/weather-loader.ts` says which service gives which part.
+To let the user choose the service, add a value to `WATER_SOURCES` or `SNOW_SOURCES` in `src/config.ts`, and use it in `WeatherLoader.load`.
+The editor also needs a text for the value, in `waterSources` or `snowSources` of `EDITOR_TEXT` in `src/constants.ts`.
+The loader takes every value except `auto` for Open-Meteo or an estimate.
 A service must allow requests from a browser, and cannot need a key: anyone who can open the dashboard could read the key.

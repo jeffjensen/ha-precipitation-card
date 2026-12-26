@@ -10,6 +10,21 @@ export interface Coordinates {
   readonly longitude: number;
 }
 
+/** The services for the forecast, and for the water of the past days. */
+export const WATER_SOURCES = ["auto", "open_meteo"] as const;
+export const SNOW_SOURCES = ["auto", "estimate"] as const;
+
+export type WaterSource = (typeof WATER_SOURCES)[number];
+export type SnowSource = (typeof SNOW_SOURCES)[number];
+
+/** Where the weather comes from. With `auto`, the place decides. */
+export interface SourceChoices {
+  readonly forecast: WaterSource;
+  readonly past: WaterSource;
+  /** `estimate` ignores the reports of measured snow. */
+  readonly snow: SnowSource;
+}
+
 /** The options, checked and complete. */
 export interface CardOptions {
   /** `null` for the home location of Home Assistant. */
@@ -28,6 +43,7 @@ export interface CardOptions {
    * when the card does not show the summary.
    */
   readonly weeklyTargetMm: number | null;
+  readonly sources: SourceChoices;
 }
 
 /** A number of days that the user can choose, from 0. */
@@ -128,6 +144,18 @@ function readWeeklyTargetMm(raw: RawOptions): number | null {
   return unit === "in" ? target * MM_PER_INCH : target;
 }
 
+function readSources(raw: RawOptions): SourceChoices {
+  const { forecastSource, pastSource, snowSource } = OPTION;
+  const forecast = raw[forecastSource] ?? "auto";
+  const past = raw[pastSource] ?? "auto";
+  const snow = raw[snowSource] ?? "auto";
+  return {
+    forecast: readChoice(forecast, forecastSource, WATER_SOURCES),
+    past: readChoice(past, pastSource, WATER_SOURCES),
+    snow: readChoice(snow, snowSource, SNOW_SOURCES),
+  };
+}
+
 /**
  * Checks the configuration from the dashboard, which can be anything that the
  * user wrote.
@@ -160,5 +188,6 @@ export function parseConfig(config: unknown): CardOptions {
       UNITS_SETTINGS,
     ),
     weeklyTargetMm: showWatering ? readWeeklyTargetMm(config) : null,
+    sources: readSources(config),
   };
 }
