@@ -118,6 +118,19 @@ export const TEXT = {
   targetUnknown: (days: number) =>
     "Cannot compare with the target: the water of " +
     `${String(days)} ${days === 1 ? "day" : "days"} is unknown.`,
+  /** Why the card has no new weather. */
+  loadFailure: {
+    offline: "this device has no network connection.",
+    noAnswer:
+      "Open-Meteo did not answer. The internet connection or the service can " +
+      "be down.",
+    refused: (status: number) =>
+      `Open-Meteo answered with the error ${String(status)}.`,
+    unknownTimeZone:
+      "this browser does not know the time zone of the location. A newer " +
+      "browser can help.",
+    unusable: "the card could not read the answer of Open-Meteo.",
+  },
   invalidConfig: "The card configuration must be a set of options.",
   notWholeNumber: (option: string, max: number) =>
     `${option} must be a whole number from 0 to ${String(max)}.`,

@@ -107,7 +107,7 @@ Until then, the card estimates the snow.
 The card sends the latitude and the longitude, rounded to two decimals, which is about 1 km (0.6 miles).
 As with every website, a service also sees the IP address.
 
-The card asks once an hour while a dashboard shows it, and keeps the last weather in the storage of the browser.
+The card asks once an hour while a dashboard shows it, 15 to 20 minutes after the full hour, and keeps the last weather in the storage of the browser.
 All cards of a dashboard with the same place share the answers.
 
 == Terms

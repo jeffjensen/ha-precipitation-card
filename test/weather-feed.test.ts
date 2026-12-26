@@ -1,0 +1,266 @@
+/**
+ * Tests when the card asks for new weather, and that all cards of a page share
+ * the answer.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { type WeatherFeed, WeatherFeeds } from "../src/weather-feed";
+import type { Weather, WeatherLoader } from "../src/weather-loader";
+import { WeatherStorage } from "../src/weather-storage";
+import { SAMPLE_NOW, SAMPLE_READINGS, createWeather } from "./sample-readings";
+
+const PLACE = { latitude: 42.94, longitude: -78.73 };
+const MINUTE_MS = 60_000;
+
+type Load = WeatherLoader["load"];
+
+const load = vi.fn<Load>();
+let stops: (() => void)[] = [];
+
+function createFeeds(): WeatherFeeds {
+  const loader = { load } as unknown as WeatherLoader;
+  return new WeatherFeeds(loader, new WeatherStorage(() => localStorage));
+}
+
+function newWeather(changes: Partial<Weather> = {}): Weather {
+  return {
+    ...createWeather(SAMPLE_READINGS),
+    loadedAt: new Date(),
+    ...changes,
+  };
+}
+
+/** Follows a feed until the test ends or stops it. */
+function follow(feed: WeatherFeed) {
+  const listener = vi.fn();
+  const stop = feed.subscribe(listener);
+  stops.push(stop);
+  return { listener, stop };
+}
+
+function setVisibility(state: DocumentVisibilityState): void {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+  document.dispatchEvent(new Event("visibilitychange"));
+}
+
+async function passMinutes(minutes: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(minutes * MINUTE_MS);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: SAMPLE_NOW });
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  load.mockReset();
+  load.mockImplementation(async function* () {
+    yield await Promise.resolve(newWeather());
+  });
+});
+
+afterEach(() => {
+  for (const stop of stops) {
+    stop();
+  }
+  stops = [];
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  localStorage.clear();
+});
+
+describe("WeatherFeeds", () => {
+  it("shares one feed, and sends only the rounded place", async () => {
+    const feeds = createFeeds();
+    const feed = feeds.feedFor({ latitude: 42.940512, longitude: -78.732 });
+
+    expect(feeds.feedFor(PLACE)).toBe(feed);
+    expect(feeds.feedFor({ ...PLACE, latitude: 42.95 })).not.toBe(feed);
+
+    follow(feed);
+    follow(feed);
+    await passMinutes(0);
+    expect(load).toHaveBeenCalledExactlyOnceWith(PLACE, SAMPLE_NOW, null);
+  });
+});
+
+describe("WeatherFeed", () => {
+  it("asks only when a card follows it", async () => {
+    const feed = createFeeds().feedFor(PLACE);
+    await passMinutes(120);
+    expect(load).not.toHaveBeenCalled();
+    expect(feed.weather).toBeNull();
+
+    const { listener } = follow(feed);
+    await passMinutes(0);
+    expect(listener).toHaveBeenCalledOnce();
+    expect(feed.weather).toEqual(newWeather());
+  });
+
+  it("tells the cards about each step of the loading", async () => {
+    const first = newWeather({ sources: ["openMeteo"] });
+    const second = newWeather();
+    load.mockImplementation(async function* () {
+      yield await Promise.resolve(first);
+      yield await Promise.resolve(second);
+    });
+    const feed = createFeeds().feedFor(PLACE);
+    const seen: (Weather | null)[] = [];
+    stops.push(
+      feed.subscribe(() => {
+        seen.push(feed.weather);
+      }),
+    );
+
+    await passMinutes(0);
+
+    expect(seen).toEqual([first, second]);
+  });
+
+  it("asks again when the last hour is observed, until no card is left", async () => {
+    // The first answer is of 19:00, before the observations of 18:00 arrive.
+    const { stop } = follow(createFeeds().feedFor(PLACE));
+    await passMinutes(14);
+    expect(load).toHaveBeenCalledTimes(1);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+    await passMinutes(59);
+    expect(load).toHaveBeenCalledTimes(2);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(3);
+
+    stop();
+    await passMinutes(240);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not ask at the same moment as every other page", async () => {
+    vi.mocked(Math.random).mockReturnValue(0.5);
+    follow(createFeeds().feedFor(PLACE));
+
+    await passMinutes(17);
+    expect(load).toHaveBeenCalledTimes(1);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the weather in the browser after a reload", async () => {
+    const { stop } = follow(createFeeds().feedFor(PLACE));
+    await passMinutes(10);
+    stop();
+
+    const reloaded = createFeeds().feedFor(PLACE);
+    expect(reloaded.weather?.loadedAt).toEqual(SAMPLE_NOW);
+    follow(reloaded);
+    await passMinutes(4);
+    expect(load).toHaveBeenCalledTimes(1);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits while nobody sees the page", async () => {
+    setVisibility("hidden");
+    follow(createFeeds().feedFor(PLACE));
+    await passMinutes(120);
+    expect(load).not.toHaveBeenCalled();
+
+    setVisibility("visible");
+    await passMinutes(0);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    // The weather is still new, so another look at the page changes nothing.
+    setVisibility("hidden");
+    setVisibility("visible");
+    await passMinutes(0);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the old weather when it cannot load, and tries again", async () => {
+    const feed = createFeeds().feedFor(PLACE);
+    const { listener } = follow(feed);
+    await passMinutes(0);
+    const old = feed.weather;
+    load.mockImplementationOnce(() => {
+      throw new Error("No answer");
+    });
+
+    await passMinutes(15);
+    expect(feed.hasFailed).toBe(true);
+    expect(feed.failure).toBe(
+      "the card could not read the answer of Open-Meteo.",
+    );
+    expect(feed.weather).toBe(old);
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    await passMinutes(9);
+    expect(load).toHaveBeenCalledTimes(2);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(load.mock.lastCall?.[2]).toBe(old);
+    expect(feed.hasFailed).toBe(false);
+  });
+
+  it("asks again when someone corrects a clock that was ahead", async () => {
+    const dayMs = 24 * 60 * MINUTE_MS;
+    vi.setSystemTime(SAMPLE_NOW.getTime() + dayMs);
+    follow(createFeeds().feedFor(PLACE));
+    await passMinutes(0);
+
+    vi.setSystemTime(SAMPLE_NOW);
+    await passMinutes(15);
+    expect(load).toHaveBeenCalledTimes(2);
+
+    // The same after a failure.
+    load.mockImplementation(() => {
+      throw new Error("No answer");
+    });
+    vi.setSystemTime(SAMPLE_NOW.getTime() + dayMs);
+    await passMinutes(60);
+    expect(load).toHaveBeenCalledTimes(3);
+    vi.setSystemTime(SAMPLE_NOW);
+    await passMinutes(10);
+    expect(load).toHaveBeenCalledTimes(4);
+  });
+
+  it("asks sooner when one of the services failed", async () => {
+    vi.setSystemTime(new Date("2026-12-25T19:20:00Z"));
+    load.mockImplementationOnce(async function* () {
+      yield await Promise.resolve(newWeather({ failedSources: ["acis"] }));
+    });
+    follow(createFeeds().feedFor(PLACE));
+
+    await passMinutes(10);
+    expect(load).toHaveBeenCalledTimes(2);
+    await passMinutes(44);
+    expect(load).toHaveBeenCalledTimes(2);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not ask again when the last card leaves during the loading", async () => {
+    let answer: (weather: Weather) => void = () => undefined;
+    load.mockImplementationOnce(async function* () {
+      yield await new Promise<Weather>((resolve) => {
+        answer = resolve;
+      });
+    });
+    const { stop } = follow(createFeeds().feedFor(PLACE));
+    await passMinutes(0);
+
+    stop();
+    answer(newWeather());
+    await passMinutes(180);
+
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not ask twice while it waits for an answer", async () => {
+    load.mockImplementation(async function* () {
+      yield await new Promise<Weather>(() => undefined);
+    });
+    follow(createFeeds().feedFor(PLACE));
+
+    await passMinutes(120);
+    setVisibility("visible");
+    await passMinutes(0);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+});

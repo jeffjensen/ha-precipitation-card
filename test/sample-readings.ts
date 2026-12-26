@@ -4,6 +4,7 @@
  */
 import { type CalendarDate, addDays, startOfDay } from "../src/calendar";
 import type { HourlyWeather, Readings } from "../src/precipitation";
+import type { Weather } from "../src/weather-loader";
 
 export const SAMPLE_TIME_ZONE = "America/Detroit";
 
@@ -126,3 +127,13 @@ export const SAMPLE_READINGS: Readings = {
   ),
   forecastHours: createHours(FORECAST_WEATHER),
 };
+
+/** The weather as the card gets it, with the credits of every service. */
+export function createWeather(readings: Readings): Weather {
+  return {
+    loadedAt: SAMPLE_NOW,
+    readings,
+    sources: ["openMeteo", "weatherService", "iowaState", "acis", "cocorahs"],
+    failedSources: [],
+  };
+}
