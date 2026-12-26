@@ -29,11 +29,14 @@ words:
   - loglinkregex
   - logregex
   - lovelace
+  - Meteo
   - mutsweep
   - nvmrc
   - oneline
   - outfile
   - runem
+  - timeformat
   - tseslint
   - unhover
+  - unixtime
   - vitest
