@@ -23,17 +23,23 @@ words:
   - hacs
   - hass
   - homeassistant
+  - iastate
+  - iemre
   - jeffjensen
   - Kiritimati
   - Kolkata
   - loglinkregex
   - logregex
   - lovelace
+  - mesonet
   - Meteo
+  - mrms
+  - multiday
   - mutsweep
   - nvmrc
   - oneline
   - outfile
+  - precip
   - runem
   - timeformat
   - tseslint
