@@ -3,11 +3,13 @@
  * leaves an option out of the configuration until the user changes it.
  */
 import {
+  COLDEST_RAIN,
   DAYS_AHEAD,
   DAYS_BACK,
   type DaysLimit,
   SNOW_SOURCES,
   TARGET_UNITS,
+  TEMPERATURE_UNITS,
   UNITS_SETTINGS,
   WATER_SOURCES,
 } from "./config";
@@ -15,6 +17,7 @@ import { EDITOR_TEXT, OPTION } from "./constants";
 import type {
   ConfigForm,
   FieldCondition,
+  FormCondition,
   FormField,
   FormSection,
   FormSelector,
@@ -61,17 +64,23 @@ function createLocationSection(): FormSection {
   };
 }
 
-function createTargetSection(): FormSection {
-  const showsSummary = isOn(OPTION.showWatering);
-  // The card rejects a target without a unit, so the unit comes first. A target
-  // that is there already stays visible, so that the user can correct it.
-  const hasUnitOrTarget = {
+/**
+ * Holds when an amount has its unit. The card rejects one without a unit, so
+ * the form asks for the unit first. An amount that is there already stays
+ * visible, so that the user can correct it.
+ */
+function hasUnitOrAmount(unit: string, amount: string): FormCondition {
+  return {
     condition: "or",
     conditions: [
-      { field: OPTION.weeklyTargetUnit, operator: "exists" },
-      { field: OPTION.weeklyTarget, operator: "exists" },
+      { field: unit, operator: "exists" },
+      { field: amount, operator: "exists" },
     ],
-  } as const;
+  };
+}
+
+function createTargetSection(): FormSection {
+  const showsSummary = isOn(OPTION.showWatering);
   return {
     name: "",
     type: "grid",
@@ -84,7 +93,10 @@ function createTargetSection(): FormSection {
       },
       {
         name: OPTION.weeklyTarget,
-        visible: [showsSummary, hasUnitOrTarget],
+        visible: [
+          showsSummary,
+          hasUnitOrAmount(OPTION.weeklyTargetUnit, OPTION.weeklyTarget),
+        ],
         selector: {
           number: {
             min: SMALLEST_TARGET,
@@ -99,7 +111,7 @@ function createTargetSection(): FormSection {
 }
 
 function createSourcesSection(): FormSection {
-  const { waterSources, snowSources } = EDITOR_TEXT;
+  const { waterSources, snowSources, temperatureUnits } = EDITOR_TEXT;
   return {
     // Most users keep the automatic choice, so the section stays closed.
     name: "sources_section",
@@ -119,6 +131,16 @@ function createSourcesSection(): FormSection {
       {
         name: OPTION.snowSource,
         selector: createDropdown(SNOW_SOURCES, snowSources),
+      },
+      {
+        name: OPTION.coldestRainUnit,
+        selector: createDropdown(TEMPERATURE_UNITS, temperatureUnits),
+      },
+      {
+        name: OPTION.coldestRain,
+        visible: [hasUnitOrAmount(OPTION.coldestRainUnit, OPTION.coldestRain)],
+        // The form cannot use other limits for Celsius, but the card checks it.
+        selector: { number: { ...COLDEST_RAIN.F, step: "any", mode: "box" } },
       },
     ],
   };

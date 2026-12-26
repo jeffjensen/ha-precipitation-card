@@ -21,6 +21,7 @@ describe("parseConfig", () => {
       units: "auto",
       weeklyTargetMm: null,
       sources: { forecast: "auto", past: "auto", snow: "auto" },
+      coldestRainC: -5,
     });
   });
 
@@ -40,6 +41,8 @@ describe("parseConfig", () => {
       forecast_source: "open_meteo",
       past_source: "open_meteo",
       snow_source: "estimate",
+      coldest_rain: -8,
+      coldest_rain_unit: "C",
     });
 
     expect(config).toEqual({
@@ -53,6 +56,7 @@ describe("parseConfig", () => {
       units: "metric",
       weeklyTargetMm: 30,
       sources: { forecast: "open_meteo", past: "open_meteo", snow: "estimate" },
+      coldestRainC: -8,
     });
   });
 
@@ -76,6 +80,26 @@ describe("parseConfig", () => {
     });
 
     expect(config.weeklyTargetMm).toBeCloseTo(50.8);
+  });
+
+  it.each([
+    ["F", 23, -5],
+    ["F", 32, 0],
+    ["F", -40, -40],
+    ["C", 0, 0],
+    ["C", -40, -40],
+  ])("reads the coldest rain in %s: %f", (unit, temperature, celsius) => {
+    const options = { coldest_rain: temperature, coldest_rain_unit: unit };
+    const config = parseConfig({ type: TYPE, ...options });
+
+    expect(config.coldestRainC).toBeCloseTo(celsius);
+  });
+
+  it("uses the default when the coldest rain has only a unit", () => {
+    // The editor asks for the unit first.
+    const config = parseConfig({ type: TYPE, coldest_rain_unit: "F" });
+
+    expect(config.coldestRainC).toBe(-5);
   });
 
   it.each([[null], [{}], [{ latitude: undefined, longitude: null }]])(
@@ -171,6 +195,31 @@ describe("parseConfig", () => {
       "weekly_target_unit must be one of: in, mm.",
     ],
     [{ weekly_target: 1 }, "weekly_target needs weekly_target_unit: in or mm."],
+    [{ coldest_rain: 23 }, "coldest_rain needs coldest_rain_unit: F or C."],
+    [
+      { coldest_rain: 23, coldest_rain_unit: "K" },
+      "coldest_rain_unit must be one of: F, C.",
+    ],
+    [
+      { coldest_rain: 32.1, coldest_rain_unit: "F" },
+      "coldest_rain must be a number from -40 to 32 in F.",
+    ],
+    [
+      { coldest_rain: 23, coldest_rain_unit: "C" },
+      "coldest_rain must be a number from -40 to 0 in C.",
+    ],
+    [
+      { coldest_rain: -41, coldest_rain_unit: "C" },
+      "coldest_rain must be a number from -40 to 0 in C.",
+    ],
+    [
+      { coldest_rain: "23", coldest_rain_unit: "F" },
+      "coldest_rain must be a number from -40 to 32 in F.",
+    ],
+    [
+      { coldest_rain: Number.NaN, coldest_rain_unit: "F" },
+      "coldest_rain must be a number from -40 to 32 in F.",
+    ],
   ])("explains what is wrong with %j", (options, message) => {
     expect(() => parseConfig({ type: TYPE, ...options })).toThrow(message);
   });

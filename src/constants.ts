@@ -31,6 +31,8 @@ export const OPTION = {
   forecastSource: "forecast_source",
   pastSource: "past_source",
   snowSource: "snow_source",
+  coldestRain: "coldest_rain",
+  coldestRainUnit: "coldest_rain_unit",
 } as const;
 
 /** The names and the addresses of the weather services, for the credits. */
@@ -66,6 +68,8 @@ export const EDITOR_TEXT = {
     [OPTION.forecastSource]: "Forecast",
     [OPTION.pastSource]: "Rain and melted snow of the past days",
     [OPTION.snowSource]: "Snow of the past days",
+    [OPTION.coldestRainUnit]: "Unit of the coldest temperature for rain",
+    [OPTION.coldestRain]: "Coldest temperature for rain",
   },
   helpers: {
     location_section:
@@ -84,6 +88,10 @@ export const EDITOR_TEXT = {
     [OPTION.snowSource]:
       "Automatic: the reports of stations within 3 miles (5 km) in the " +
       "United States, or else an estimate.",
+    [OPTION.coldestRainUnit]:
+      "When a station reports less snow than the water would make, the rest " +
+      "counts as rain, but not in colder air. Without a temperature, the " +
+      "card uses 23°F (-5°C).",
   },
   units: {
     auto: "Same as Home Assistant",
@@ -91,6 +99,7 @@ export const EDITOR_TEXT = {
     metric: "Millimeters of rain and centimeters of snow",
   },
   targetUnits: { in: "Inches", mm: "Millimeters" },
+  temperatureUnits: { F: "Fahrenheit", C: "Celsius" },
   waterSources: { auto: "Automatic", open_meteo: "Open-Meteo" },
   snowSources: {
     auto: "Automatic",
@@ -173,4 +182,8 @@ export const TEXT = {
   notPositive: (option: string) => `${option} must be a number above 0.`,
   nothingToShow: "Turn on snow or rain: set show_snow or show_rain to true.",
   targetNeedsUnit: "weekly_target needs weekly_target_unit: in or mm.",
+  notColdestRain: (min: number, max: number, unit: string) =>
+    `coldest_rain must be a number from ${String(min)} to ${String(max)} ` +
+    `in ${unit}.`,
+  coldestRainNeedsUnit: "coldest_rain needs coldest_rain_unit: F or C.",
 } as const;

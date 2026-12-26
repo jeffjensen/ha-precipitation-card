@@ -308,6 +308,27 @@ describe("PrecipitationCard chart", () => {
     },
   );
 
+  it("counts cold water as rain only down to the coldest rain", async () => {
+    // A station missed the snow of December 24. Of its 9 hours with 0.5 mm of
+    // water, 6 are at -5°C or warmer, and all are between -8°C and 0°C.
+    const measuredSnowCm = new Map([["2026-12-24", 0]]);
+    const readings = { ...SAMPLE_READINGS, measuredSnowCm };
+    const rainOf = async (options: Readonly<Record<string, unknown>>) => {
+      const card = await showCard({ options, readings });
+      findDay(card, "24").click();
+      await card.updateComplete;
+      return textsOf(card, ".readout .rain .amounts span:first-child").at(0);
+    };
+
+    expect(await rainOf({})).toBe("0.12 in");
+    expect(await rainOf({ coldest_rain: -8, coldest_rain_unit: "C" })).toBe(
+      "0.18 in",
+    );
+    expect(await rainOf({ coldest_rain: 32, coldest_rain_unit: "F" })).toBe(
+      "0 in",
+    );
+  });
+
   it("can leave out the snow", async () => {
     const card = await showCard({ options: { show_snow: false } });
 

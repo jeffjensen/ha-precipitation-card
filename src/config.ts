@@ -44,6 +44,11 @@ export interface CardOptions {
    */
   readonly weeklyTargetMm: number | null;
   readonly sources: SourceChoices;
+  /**
+   * The coldest hour that can have rain, when a station reports less snow than
+   * the water of the day would make.
+   */
+  readonly coldestRainC: number;
 }
 
 /** A number of days that the user can choose, from 0. */
@@ -58,6 +63,25 @@ export const DAYS_AHEAD: DaysLimit = { default: 7, max: 14 };
 
 export const UNITS_SETTINGS = ["auto", "inches", "metric"] as const;
 export const TARGET_UNITS = ["in", "mm"] as const;
+export const TEMPERATURE_UNITS = ["F", "C"] as const;
+
+type TemperatureUnit = (typeof TEMPERATURE_UNITS)[number];
+
+/** Almost all freezing rain falls in air at 23°F or warmer, which is -5°C. */
+const DEFAULT_COLDEST_RAIN_C = -5;
+
+export interface TemperatureLimits {
+  readonly min: number;
+  readonly max: number;
+}
+
+/** The same temperatures in both units. */
+export const COLDEST_RAIN: Readonly<
+  Record<TemperatureUnit, TemperatureLimits>
+> = {
+  F: { min: -40, max: 32 },
+  C: { min: -40, max: 0 },
+};
 
 const MAX_LATITUDE = 90;
 const MAX_LONGITUDE = 180;
@@ -70,6 +94,10 @@ function isRawOptions(value: unknown): value is RawOptions {
 
 function isNumberWithin(value: unknown, limit: number): value is number {
   return typeof value === "number" && Math.abs(value) <= limit;
+}
+
+function toCelsius(fahrenheit: number): number {
+  return ((fahrenheit - 32) * 5) / 9;
 }
 
 /** An empty location is what the editor leaves when the user clears it. */
@@ -144,6 +172,26 @@ function readWeeklyTargetMm(raw: RawOptions): number | null {
   return unit === "in" ? target * MM_PER_INCH : target;
 }
 
+/** Reads the temperature, which has its own unit for the same reason. */
+function readColdestRainC(raw: RawOptions): number {
+  const temperature = raw[OPTION.coldestRain] ?? null;
+  if (temperature === null) {
+    return DEFAULT_COLDEST_RAIN_C;
+  }
+  const rawUnit = raw[OPTION.coldestRainUnit] ?? null;
+  if (rawUnit === null) {
+    throw new Error(TEXT.coldestRainNeedsUnit);
+  }
+  const unit = readChoice(rawUnit, OPTION.coldestRainUnit, TEMPERATURE_UNITS);
+  const { min, max } = COLDEST_RAIN[unit];
+  const isWithin =
+    typeof temperature === "number" && temperature >= min && temperature <= max;
+  if (!isWithin) {
+    throw new Error(TEXT.notColdestRain(min, max, unit));
+  }
+  return unit === "F" ? toCelsius(temperature) : temperature;
+}
+
 function readSources(raw: RawOptions): SourceChoices {
   const { forecastSource, pastSource, snowSource } = OPTION;
   const forecast = raw[forecastSource] ?? "auto";
@@ -189,5 +237,6 @@ export function parseConfig(config: unknown): CardOptions {
     ),
     weeklyTargetMm: showWatering ? readWeeklyTargetMm(config) : null,
     sources: readSources(config),
+    coldestRainC: readColdestRainC(config),
   };
 }

@@ -91,6 +91,7 @@ describe("createConfigForm", () => {
     expect(valuesOf(OPTION.forecastSource)).toEqual(["auto", "open_meteo"]);
     expect(valuesOf(OPTION.pastSource)).toEqual(["auto", "open_meteo"]);
     expect(valuesOf(OPTION.snowSource)).toEqual(["auto", "estimate"]);
+    expect(valuesOf(OPTION.coldestRainUnit)).toEqual(["F", "C"]);
   });
 
   it("has a switch for each part of the card", () => {
@@ -134,6 +135,36 @@ describe("createConfigForm", () => {
         { field: OPTION.weeklyTarget, operator: "exists" },
       ],
     });
+  });
+
+  it("asks for the unit before the coldest rain, and names the default", () => {
+    expect(findField(OPTION.coldestRain).visible).toEqual([
+      {
+        condition: "or",
+        conditions: [
+          { field: OPTION.coldestRainUnit, operator: "exists" },
+          { field: OPTION.coldestRain, operator: "exists" },
+        ],
+      },
+    ]);
+    const unit = findField(OPTION.coldestRainUnit);
+    expect(form.computeHelper(unit)).toContain("23°F (-5°C)");
+  });
+
+  it("offers the coldest rain that the card accepts in one of the units", () => {
+    const { selector } = findField(OPTION.coldestRain);
+    if (!("number" in selector)) {
+      throw new Error("Expected a number field");
+    }
+    const { min = 0, max = 0 } = selector.number;
+    const read = (coldest_rain: number, coldest_rain_unit: string) =>
+      parseConfig({ coldest_rain, coldest_rain_unit });
+
+    expect(() => read(min, "F")).not.toThrow();
+    expect(() => read(min, "C")).not.toThrow();
+    expect(() => read(max, "F")).not.toThrow();
+    expect(() => read(max + 1, "F")).toThrow("coldest_rain");
+    expect(() => read(min - 1, "C")).toThrow("coldest_rain");
   });
 
   it("accepts a small target, but not 0", () => {

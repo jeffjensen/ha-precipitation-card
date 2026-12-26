@@ -82,10 +82,12 @@ export function createCardView(
   const waterFormat = new AmountFormat("water", units, locale);
 
   // The watering summary needs its days even when the chart shows fewer.
-  const allDays = dailyPrecipitation(readings, today, {
+  const range = {
     daysBack: Math.max(options.daysBack, PAST_DAYS_BEFORE_TODAY),
     daysAhead: Math.max(options.daysAhead, COMING_DAYS_AFTER_TODAY),
-  });
+  };
+  const { coldestRainC } = options;
+  const allDays = dailyPrecipitation(readings, today, range, coldestRainC);
   const first = addDays(today, -options.daysBack);
   const last = addDays(today, options.daysAhead);
   const days = allDays.filter(({ date }) => date >= first && date <= last);

@@ -79,10 +79,15 @@ describe("snowAsRainMm", () => {
   });
 
   it("agrees with the water of every sample day", () => {
-    const days = dailyPrecipitation(SAMPLE_READINGS, SAMPLE_TODAY, {
-      daysBack: 10,
-      daysAhead: 7,
-    });
+    const days = dailyPrecipitation(
+      SAMPLE_READINGS,
+      SAMPLE_TODAY,
+      {
+        daysBack: 10,
+        daysAhead: 7,
+      },
+      -5,
+    );
 
     for (const { date, observed, expected } of days) {
       const parts = [observed, expected].flatMap((part) => part ?? []);

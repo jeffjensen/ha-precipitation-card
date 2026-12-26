@@ -18,9 +18,6 @@ import {
 
 const HOUR_MS = 3_600_000;
 
-/** Almost all freezing rain falls in air at 23°F or warmer, which is -5°C. */
-const COLDEST_RAIN_C = -5;
-
 /** How many days to calculate before and after today. */
 export interface DayRange {
   readonly daysBack: number;
@@ -108,6 +105,7 @@ function useSnowReport(
   estimate: Amounts,
   snowCm: number,
   hours: readonly HourlyWeather[],
+  coldestRainC: number,
 ): Amounts {
   const report = { ...estimate, snowCm, snowIsMeasured: true };
   const { waterMm } = estimate;
@@ -119,7 +117,7 @@ function useSnowReport(
   const mostMm = Math.max(0, waterMm - snowWaterMm(snowCm));
   const leastMm = Math.max(0, waterMm - mostSnowWaterMm(snowCm));
   // When it is too cold for rain, the station missed some of the snow.
-  const possibleMm = mostRainMm(waterMm, hours, COLDEST_RAIN_C) ?? leastMm;
+  const possibleMm = mostRainMm(waterMm, hours, coldestRainC) ?? leastMm;
   const lowerLimitMm = Math.min(leastMm, possibleMm);
   // Without a temperature, there is no estimate of the rain.
   const estimatedMm = estimate.rainMm ?? mostMm;
@@ -130,6 +128,7 @@ function useSnowReport(
 function calculateDay(
   date: CalendarDate,
   readings: Readings,
+  coldestRainC: number,
 ): DayPrecipitation {
   const { timeZone } = readings;
   const start = startOfDay(date, timeZone).getTime();
@@ -147,7 +146,12 @@ function calculateDay(
     // A report covers the whole day, so it says nothing before the day ends.
     const measuredSnowCm = readings.measuredSnowCm.get(date);
     if (measuredSnowCm !== undefined && past.end === end) {
-      observed = useSnowReport(observed, measuredSnowCm, weather.hours);
+      observed = useSnowReport(
+        observed,
+        measuredSnowCm,
+        weather.hours,
+        coldestRainC,
+      );
     }
   }
 
@@ -164,16 +168,19 @@ function calculateDay(
  * Calculates every day of a range, from the oldest to the last.
  *
  * @param today the date at the location
+ * @param coldestRainC the coldest hour that can have rain, for the days on
+ *   which a station reports less snow than the water would make
  */
 export function dailyPrecipitation(
   readings: Readings,
   today: CalendarDate,
   range: DayRange,
+  coldestRainC: number,
 ): DayPrecipitation[] {
   const count = range.daysBack + 1 + range.daysAhead;
   const first = addDays(today, -range.daysBack);
   return Array.from({ length: count }, (_, index) => {
     const date = addDays(first, index);
-    return calculateDay(date, readings);
+    return calculateDay(date, readings, coldestRainC);
   });
 }
