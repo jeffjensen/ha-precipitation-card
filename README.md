@@ -3,9 +3,6 @@
 A dashboard card that shows how much snow and rain fell on each of the past
 days, and how much to expect in the coming days.
 
-> [!NOTE]
-> This card is in development, and there is no release to install yet.
-
 The card with invented weather:
 
 | Light theme                                                                                    | Dark theme                                                    |
@@ -21,6 +18,65 @@ The card with invented weather:
 - Free weather services that need no account and no key.
 - Inches, or millimeters and centimeters, to match the units in Home Assistant.
 - A visual editor for every setting.
+
+<!-- ha-marketplace:exclude-start -->
+
+## Installation
+
+The card needs Home Assistant 2026.11 or later, and a GitHub connection in the
+Marketplace.
+
+[![Open the card in the Marketplace of Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jeffjensen&repository=ha-precipitation-card&category=plugin)
+
+1. Select the button above to open the card in the Marketplace, and confirm that
+   the Marketplace may add the repository.
+2. Select **Install**.
+3. Reload the browser when Home Assistant asks for it.
+
+Without the button, select **Add from link** in the Marketplace, enter
+`https://github.com/jeffjensen/ha-precipitation-card`, and choose the type
+**Dashboard**.
+
+<!-- ha-marketplace:exclude-end -->
+
+## Add the card to a dashboard
+
+1. Edit the dashboard, and add a card.
+2. Search for **Precipitation history and forecast**, and select it.
+3. Change the options in the editor, or keep the defaults.
+
+The card works without any option, and then shows the weather of the home
+location of Home Assistant.
+
+## Options
+
+The visual editor has every option. In YAML, they have these names:
+
+| Option               | Values                        | Default           | What it does                                                       |
+| -------------------- | ----------------------------- | ----------------- | ------------------------------------------------------------------ |
+| `location`           | `latitude` and `longitude`    | The home location | Shows the weather of another place.                                |
+| `days_back`          | 0 to 30                       | 10                | Sets the number of days before today.                              |
+| `days_ahead`         | 0 to 14                       | 7                 | Sets the number of days of forecast after today.                   |
+| `show_snow`          | `true` or `false`             | `true`            | Shows snow. The card needs snow, rain, or both.                    |
+| `show_rain`          | `true` or `false`             | `true`            | Shows rain.                                                        |
+| `show_equivalents`   | `true` or `false`             | `true`            | Shows snow as rain, and rain as snow, when the card shows both.    |
+| `show_watering`      | `true` or `false`             | `true`            | Shows the summary for watering.                                    |
+| `units`              | `auto`, `inches`, or `metric` | `auto`            | Sets the units. With `auto`, they are the units of Home Assistant. |
+| `weekly_target`      | A number above 0              | 1 inch, or 25 mm  | Sets the rain and melted snow that the plants need in a week.      |
+| `weekly_target_unit` | `in` or `mm`                  | None              | Sets the unit of `weekly_target`. A target needs it.               |
+
+This example shows the past two weeks and the forecast at the airport of
+Buffalo, New York, with a higher weekly target:
+
+```yaml
+type: custom:ha-precipitation-card
+location:
+  latitude: 42.94
+  longitude: -78.73
+days_back: 14
+weekly_target: 1.5
+weekly_target_unit: in
+```
 
 ## Weather data
 
@@ -39,10 +95,14 @@ volunteers of [CoCoRaHS](https://www.cocorahs.org/).
 [Where the weather comes from](https://github.com/jeffjensen/ha-precipitation-card/tree/main/docs/weather-sources.adoc) explains what each
 service is for, and how accurate it is.
 
+<!-- ha-marketplace:exclude-start -->
+
 ## Development
 
 [Develop the card](docs/development.adoc) explains how to set up a computer, run
 the checks, and build the card.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## License
 
