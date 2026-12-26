@@ -1,0 +1,46 @@
+# Builds the card for each release that someone publishes on GitHub, and
+# attaches the file to the release. The Marketplace installs that file, because
+# dist is not in Git.
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  attach:
+    name: Build and attach the card
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The upload changes the release.
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      # A commit ID cannot be moved to other code later, but a version tag can.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # The card shows the version of package.json, which is 0.0.0 in Git.
+      - name: Take the version from the tag
+        run: |
+          if [[ ! "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Expected a tag such as 0.9.0, but found $TAG."
+            exit 1
+          fi
+          npm version --no-git-tag-version "$TAG"
+      - run: npm ci
+      - run: npm run build
+      - name: Attach the card to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release upload "$TAG" dist/ha-precipitation-card.js
+          --clobber --repo "$GITHUB_REPOSITORY"
