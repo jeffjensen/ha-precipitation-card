@@ -6,6 +6,12 @@ days, and how much to expect in the coming days.
 > [!NOTE]
 > This card is in development, and there is no release to install yet.
 
+The card with invented weather:
+
+| Light theme                                                                                    | Dark theme                                                    |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| ![The card shows snow and rain by day, and a summary for watering](docs/images/card-light.png) | ![The same card in the dark theme](docs/images/card-dark.png) |
+
 ## Planned features
 
 - Snow and rain for each of the past 10 days, and the forecast for each.
