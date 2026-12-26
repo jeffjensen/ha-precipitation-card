@@ -17,6 +17,7 @@ const HOUR_MS = 3_600_000;
 
 const COLD = -5;
 const WARM = 10;
+const COLDEST_RAIN_C = -5;
 
 interface Weather {
   readonly waterMm: number | null;
@@ -59,6 +60,7 @@ function calculateDay(date: string, readings: Partial<Readings>) {
     { ...EMPTY, ...readings },
     TODAY,
     { daysBack: 1, daysAhead: 1 },
+    COLDEST_RAIN_C,
   );
   const days = [yesterday, today, tomorrow];
   const day = days.find((candidate) => candidate?.date === date);
@@ -70,10 +72,15 @@ function calculateDay(date: string, readings: Partial<Readings>) {
 
 describe("dailyPrecipitation", () => {
   it("returns the past days, today, and the days ahead in order", () => {
-    const days = dailyPrecipitation(EMPTY, TODAY, {
-      daysBack: 2,
-      daysAhead: 1,
-    });
+    const days = dailyPrecipitation(
+      EMPTY,
+      TODAY,
+      {
+        daysBack: 2,
+        daysAhead: 1,
+      },
+      COLDEST_RAIN_C,
+    );
 
     expect(days.map(({ date }) => date)).toEqual([
       "2026-12-23",
@@ -483,7 +490,7 @@ describe("dailyPrecipitation", () => {
         }),
       };
       const range = { daysBack: 0, daysAhead: 0 };
-      const [day] = dailyPrecipitation(readings, date, range);
+      const [day] = dailyPrecipitation(readings, date, range, COLDEST_RAIN_C);
       return day?.observed?.waterMm;
     };
 

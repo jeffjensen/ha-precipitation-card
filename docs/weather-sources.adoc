@@ -119,6 +119,21 @@ The gauges of airports can flatter the estimate, because they can be a part of t
 Most volunteers report in the morning what fell in the 24 hours before, so the card counts a morning report for the day before.
 Up to 5 km from the airports, the reports then saw 51 of 68 snowy days, and only 32 with the date of the report.
 
+=== Rain on cold days
+
+A station can report less snow than the water of the day would make.
+The card then counts the rest as rain, because freezing rain falls in air that is cold enough for snow.
+In much colder air, there is almost no rain, and the station only missed some of the snow.
+So only the water of the hours at 23°F (-5°C) or warmer counts as rain.
+The card does not show the rest as rain, but the summary for watering still has it.
+So does the amount "As rain" of the day, even when the station reports no snow.
+
+In the five winters from 2021 to 2026, 18 airports in cold places reported freezing rain in 674 hours.
+97.6% of them were at 23°F or warmer, and only 84.9% at 28°F or warmer.
+
+The options `coldest_rain` and `coldest_rain_unit` set another temperature.
+They change nothing without a snow report, so also nothing outside the United States or with `snow_source: estimate`.
+
 == What to know about the data
 
 * The days of Iowa State are those of Central time.

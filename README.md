@@ -68,6 +68,8 @@ The visual editor has every option. In YAML, they have these names:
 | `forecast_source`    | `auto` or `open_meteo`        | `auto`            | Sets where the forecast comes from.                                   |
 | `past_source`        | `auto` or `open_meteo`        | `auto`            | Sets where the rain and melted snow of the past days come from.       |
 | `snow_source`        | `auto` or `estimate`          | `auto`            | Uses the snow reports of nearby stations, or only estimates the snow. |
+| `coldest_rain`       | -40 to 32°F, or -40 to 0°C    | 23°F (-5°C)       | Sets the coldest air with rain, when a station reports little snow.   |
+| `coldest_rain_unit`  | `F` or `C`                    | None              | Sets the unit of `coldest_rain`. A temperature needs it.              |
 
 This example shows the past two weeks and the forecast at the airport of
 Buffalo, New York, with a higher weekly target:
