@@ -59,3 +59,9 @@ The tests do not run in Safari itself, in Firefox, or in a real Home Assistant.
 `npm run build` creates `dist/ha-precipitation-card.js`.
 This one file is the whole card.
 The build fails if the file needs any other file.
+
+== Settings for the Marketplace
+
+`hacs.json` tells the Marketplace of Home Assistant the name of the card, and the oldest version of Home Assistant that the card works on.
+That version is 2026.11, the first one whose sliders show the default of an option that the configuration does not have.
+Home Assistant 2026.11 is also the first version with the Marketplace.
