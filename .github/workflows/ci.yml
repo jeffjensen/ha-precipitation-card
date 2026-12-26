@@ -1,5 +1,6 @@
 # Runs the same checks as "npm run check" for each push to any branch, and for
-# each pull request from a fork.
+# each pull request from a fork. Each push also runs the check of the
+# Marketplace.
 name: CI
 
 on:
@@ -49,3 +50,21 @@ jobs:
           name: ha-precipitation-card
           path: dist/ha-precipitation-card.js
           if-no-files-found: error
+
+  # Fails until a release has the file of the card. Remove continue-on-error
+  # after that release: from then on, a failure means that the Marketplace cannot
+  # install the card.
+  marketplace:
+    name: Check for the Marketplace
+    # For a pull request, the action would check the repository of the fork.
+    if: github.event_name != 'pull_request'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      # The commit ID fixes only the settings of the action. The action always
+      # runs its newest code, as the review for the catalog does.
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
+        with:
+          category: plugin
