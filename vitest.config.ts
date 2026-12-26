@@ -6,6 +6,7 @@ const MINIMUM_COVERAGE = 95;
 export default defineConfig({
   test: {
     environment: "happy-dom",
+    setupFiles: ["test/no-network.ts"],
     include: ["test/**/*.test.{ts,js}"],
     coverage: {
       include: ["src/**/*.ts", "scripts/lib/**/*.js"],

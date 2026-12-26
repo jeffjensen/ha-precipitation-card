@@ -52,6 +52,8 @@ To fix the format of every file, run `npm run format`.
 Open `coverage/index.html` to see which lines have no test.
 * `npx vitest --config vitest.browser.config.ts --browser.headless=false` runs the browser tests in a window, and again after each save.
 
+No test asks a real weather service, because the answers change every hour.
+
 Most tests use happy-dom, which imitates a browser but calculates no sizes and no colors.
 The tests in `test/browser` check those in Edge and WebKit, with the font and the theme colors of Home Assistant, and use a real mouse, keyboard, and touch.
 When one fails, Vitest saves a picture of the page in `.vitest/attachments`.
