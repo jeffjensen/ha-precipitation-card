@@ -13,6 +13,7 @@ Pass `--gh-repo jeffjensen/ha-precipitation-card` to each script that reads or c
 * *Layout.* `src` has the card, `test` has its tests, and `scripts` has the build and the check of the documents.
 * *Releases.* There is none yet, so no code counts as released, and the base of a branch is its fork point from `main`.
 The release tags will be `hapc-<x.y.z>`.
+See link:development.adoc#_make_a_release[Make a release] for the steps, and for a patch of an older version.
 Minor releases will come from `main`, and patch releases from `releases/<x.y>.x`.
 * *Issues.* The labels are the default ones of GitHub, and there are no milestones and no project board yet.
 `create_issue.py` stops without an open milestone, so ask the maintainer before the first issue.
