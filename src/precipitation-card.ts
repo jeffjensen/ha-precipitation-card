@@ -307,7 +307,7 @@ export class PrecipitationCard extends LitElement {
     const { feeds } = PrecipitationCard;
     if (hass && options && feeds) {
       const place = options.location ?? hass.config;
-      this.#controller.follow(feeds.feedFor(place));
+      this.#controller.follow(feeds.feedFor(place, options.sources));
     }
   }
 

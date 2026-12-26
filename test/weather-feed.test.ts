@@ -4,12 +4,18 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { SourceChoices } from "../src/config";
 import { type WeatherFeed, WeatherFeeds } from "../src/weather-feed";
 import type { Weather, WeatherLoader } from "../src/weather-loader";
 import { WeatherStorage } from "../src/weather-storage";
 import { SAMPLE_NOW, SAMPLE_READINGS, createWeather } from "./sample-readings";
 
 const PLACE = { latitude: 42.94, longitude: -78.73 };
+const AUTOMATIC: SourceChoices = {
+  forecast: "auto",
+  past: "auto",
+  snow: "auto",
+};
 const MINUTE_MS = 60_000;
 
 type Load = WeatherLoader["load"];
@@ -70,21 +76,51 @@ afterEach(() => {
 describe("WeatherFeeds", () => {
   it("shares one feed, and sends only the rounded place", async () => {
     const feeds = createFeeds();
-    const feed = feeds.feedFor({ latitude: 42.940512, longitude: -78.732 });
+    const feed = feeds.feedFor(
+      { latitude: 42.940512, longitude: -78.732 },
+      AUTOMATIC,
+    );
 
-    expect(feeds.feedFor(PLACE)).toBe(feed);
-    expect(feeds.feedFor({ ...PLACE, latitude: 42.95 })).not.toBe(feed);
+    expect(feeds.feedFor(PLACE, AUTOMATIC)).toBe(feed);
+    expect(feeds.feedFor({ ...PLACE, latitude: 42.95 }, AUTOMATIC)).not.toBe(
+      feed,
+    );
 
     follow(feed);
     follow(feed);
     await passMinutes(0);
-    expect(load).toHaveBeenCalledExactlyOnceWith(PLACE, SAMPLE_NOW, null);
+    expect(load).toHaveBeenCalledExactlyOnceWith(
+      PLACE,
+      AUTOMATIC,
+      SAMPLE_NOW,
+      null,
+    );
   });
+
+  it.each([
+    { ...AUTOMATIC, forecast: "open_meteo" },
+    { ...AUTOMATIC, past: "open_meteo" },
+    { ...AUTOMATIC, snow: "estimate" },
+  ] satisfies SourceChoices[])(
+    "keeps the weather of the choices %j apart",
+    async (choices) => {
+      follow(createFeeds().feedFor(PLACE, AUTOMATIC));
+      await passMinutes(0);
+
+      // The browser still has the weather of the services that are now off.
+      const feed = createFeeds().feedFor(PLACE, choices);
+      expect(feed.weather).toBeNull();
+
+      follow(feed);
+      await passMinutes(0);
+      expect(load).toHaveBeenLastCalledWith(PLACE, choices, SAMPLE_NOW, null);
+    },
+  );
 });
 
 describe("WeatherFeed", () => {
   it("asks only when a card follows it", async () => {
-    const feed = createFeeds().feedFor(PLACE);
+    const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
     await passMinutes(120);
     expect(load).not.toHaveBeenCalled();
     expect(feed.weather).toBeNull();
@@ -102,7 +138,7 @@ describe("WeatherFeed", () => {
       yield await Promise.resolve(first);
       yield await Promise.resolve(second);
     });
-    const feed = createFeeds().feedFor(PLACE);
+    const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
     const seen: (Weather | null)[] = [];
     stops.push(
       feed.subscribe(() => {
@@ -117,7 +153,7 @@ describe("WeatherFeed", () => {
 
   it("asks again when the last hour is observed, until no card is left", async () => {
     // The first answer is of 19:00, before the observations of 18:00 arrive.
-    const { stop } = follow(createFeeds().feedFor(PLACE));
+    const { stop } = follow(createFeeds().feedFor(PLACE, AUTOMATIC));
     await passMinutes(14);
     expect(load).toHaveBeenCalledTimes(1);
     await passMinutes(1);
@@ -134,7 +170,7 @@ describe("WeatherFeed", () => {
 
   it("does not ask at the same moment as every other page", async () => {
     vi.mocked(Math.random).mockReturnValue(0.5);
-    follow(createFeeds().feedFor(PLACE));
+    follow(createFeeds().feedFor(PLACE, AUTOMATIC));
 
     await passMinutes(17);
     expect(load).toHaveBeenCalledTimes(1);
@@ -143,11 +179,11 @@ describe("WeatherFeed", () => {
   });
 
   it("uses the weather in the browser after a reload", async () => {
-    const { stop } = follow(createFeeds().feedFor(PLACE));
+    const { stop } = follow(createFeeds().feedFor(PLACE, AUTOMATIC));
     await passMinutes(10);
     stop();
 
-    const reloaded = createFeeds().feedFor(PLACE);
+    const reloaded = createFeeds().feedFor(PLACE, AUTOMATIC);
     expect(reloaded.weather?.loadedAt).toEqual(SAMPLE_NOW);
     follow(reloaded);
     await passMinutes(4);
@@ -158,7 +194,7 @@ describe("WeatherFeed", () => {
 
   it("waits while nobody sees the page", async () => {
     setVisibility("hidden");
-    follow(createFeeds().feedFor(PLACE));
+    follow(createFeeds().feedFor(PLACE, AUTOMATIC));
     await passMinutes(120);
     expect(load).not.toHaveBeenCalled();
 
@@ -174,7 +210,7 @@ describe("WeatherFeed", () => {
   });
 
   it("keeps the old weather when it cannot load, and tries again", async () => {
-    const feed = createFeeds().feedFor(PLACE);
+    const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
     const { listener } = follow(feed);
     await passMinutes(0);
     const old = feed.weather;
@@ -194,14 +230,14 @@ describe("WeatherFeed", () => {
     expect(load).toHaveBeenCalledTimes(2);
     await passMinutes(1);
     expect(load).toHaveBeenCalledTimes(3);
-    expect(load.mock.lastCall?.[2]).toBe(old);
+    expect(load.mock.lastCall?.[3]).toBe(old);
     expect(feed.hasFailed).toBe(false);
   });
 
   it("asks again when someone corrects a clock that was ahead", async () => {
     const dayMs = 24 * 60 * MINUTE_MS;
     vi.setSystemTime(SAMPLE_NOW.getTime() + dayMs);
-    follow(createFeeds().feedFor(PLACE));
+    follow(createFeeds().feedFor(PLACE, AUTOMATIC));
     await passMinutes(0);
 
     vi.setSystemTime(SAMPLE_NOW);
@@ -225,7 +261,7 @@ describe("WeatherFeed", () => {
     load.mockImplementationOnce(async function* () {
       yield await Promise.resolve(newWeather({ failedSources: ["acis"] }));
     });
-    follow(createFeeds().feedFor(PLACE));
+    follow(createFeeds().feedFor(PLACE, AUTOMATIC));
 
     await passMinutes(10);
     expect(load).toHaveBeenCalledTimes(2);
@@ -242,7 +278,7 @@ describe("WeatherFeed", () => {
         answer = resolve;
       });
     });
-    const { stop } = follow(createFeeds().feedFor(PLACE));
+    const { stop } = follow(createFeeds().feedFor(PLACE, AUTOMATIC));
     await passMinutes(0);
 
     stop();
@@ -256,7 +292,7 @@ describe("WeatherFeed", () => {
     load.mockImplementation(async function* () {
       yield await new Promise<Weather>(() => undefined);
     });
-    follow(createFeeds().feedFor(PLACE));
+    follow(createFeeds().feedFor(PLACE, AUTOMATIC));
 
     await passMinutes(120);
     setVisibility("visible");

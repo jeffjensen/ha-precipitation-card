@@ -4,7 +4,7 @@
  * place, and fills in where another source has no data.
  */
 import { type CalendarDate, localDate } from "./calendar";
-import type { Coordinates } from "./config";
+import type { Coordinates, SourceChoices } from "./config";
 import { CARD_TAG, type SERVICES } from "./constants";
 import type { HourlyWeather, Readings } from "./precipitation";
 import { RADAR_TIME_ZONE, loadRadarWater } from "./sources/iowa-state";
@@ -152,27 +152,33 @@ export class WeatherLoader {
    * Loads the weather twice: first without new snow reports, because that
    * service can take much longer than the others, and then with them.
    *
-   * @param previous the last weather of the same place. When a service fails,
-   *   its past days come from there.
+   * @param choices the services that the user chose. The loader does not ask
+   *   the other ones, so they do not learn the place.
+   * @param previous the last weather of the same place and choices. When a
+   *   service fails, its past days come from there.
    * @throws Error when Open-Meteo gives no data
    */
   async *load(
     place: Coordinates,
+    choices: SourceChoices,
     now: Date,
     previous: Weather | null,
   ): AsyncGenerator<Weather, void> {
     const model = await this.#sources.loadModel(place);
     const isInUs = isInUnitedStates(model.timeZone);
     const hasRadar = isInLower48(model.timeZone);
+    const needsForecast = isInUs && choices.forecast === "auto";
+    const needsPastWater = hasRadar && choices.past === "auto";
+    const needsSnowReports = isInUs && choices.snow === "auto";
     const failed: SourceId[] = [];
 
-    /** Returns `null` when the service does not cover the place, or fails. */
+    /** Returns `null` when the card does not need the service, or it fails. */
     const attempt = async <T>(
       source: SourceId,
-      isCovered: boolean,
+      isNeeded: boolean,
       request: () => Promise<T>,
     ): Promise<T | null> => {
-      if (!isCovered) {
+      if (!isNeeded) {
         return null;
       }
       try {
@@ -184,14 +190,14 @@ export class WeatherLoader {
       }
     };
 
-    const snowRequest = attempt("acis", isInUs, () =>
+    const snowRequest = attempt("acis", needsSnowReports, () =>
       this.#sources.loadSnowReports(place, now),
     );
     const [forecastHours, waterMm] = await Promise.all([
-      attempt("weatherService", isInUs, () =>
+      attempt("weatherService", needsForecast, () =>
         this.#sources.loadForecast(place),
       ),
-      attempt("iowaState", hasRadar, () =>
+      attempt("iowaState", needsPastWater, () =>
         this.#sources.loadPastWater(place, now),
       ),
     ]);

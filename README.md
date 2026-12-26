@@ -15,7 +15,8 @@ The card with invented weather:
   The options allow up to 30 days back and 14 days ahead.
 - A summary for watering: the rain and melted snow of the last 7 days and the
   next 3, compared with a weekly target.
-- Free weather services that need no account and no key.
+- Free weather services that need no account and no key, with a choice between
+  them.
 - Inches, or millimeters and centimeters, to match the units in Home Assistant.
 - A visual editor for every setting.
 
@@ -52,18 +53,21 @@ location of Home Assistant.
 
 The visual editor has every option. In YAML, they have these names:
 
-| Option               | Values                        | Default           | What it does                                                       |
-| -------------------- | ----------------------------- | ----------------- | ------------------------------------------------------------------ |
-| `location`           | `latitude` and `longitude`    | The home location | Shows the weather of another place.                                |
-| `days_back`          | 0 to 30                       | 10                | Sets the number of days before today.                              |
-| `days_ahead`         | 0 to 14                       | 7                 | Sets the number of days of forecast after today.                   |
-| `show_snow`          | `true` or `false`             | `true`            | Shows snow. The card needs snow, rain, or both.                    |
-| `show_rain`          | `true` or `false`             | `true`            | Shows rain.                                                        |
-| `show_equivalents`   | `true` or `false`             | `true`            | Shows snow as rain, and rain as snow, when the card shows both.    |
-| `show_watering`      | `true` or `false`             | `true`            | Shows the summary for watering.                                    |
-| `units`              | `auto`, `inches`, or `metric` | `auto`            | Sets the units. With `auto`, they are the units of Home Assistant. |
-| `weekly_target`      | A number above 0              | 1 inch, or 25 mm  | Sets the rain and melted snow that the plants need in a week.      |
-| `weekly_target_unit` | `in` or `mm`                  | None              | Sets the unit of `weekly_target`. A target needs it.               |
+| Option               | Values                        | Default           | What it does                                                          |
+| -------------------- | ----------------------------- | ----------------- | --------------------------------------------------------------------- |
+| `location`           | `latitude` and `longitude`    | The home location | Shows the weather of another place.                                   |
+| `days_back`          | 0 to 30                       | 10                | Sets the number of days before today.                                 |
+| `days_ahead`         | 0 to 14                       | 7                 | Sets the number of days of forecast after today.                      |
+| `show_snow`          | `true` or `false`             | `true`            | Shows snow. The card needs snow, rain, or both.                       |
+| `show_rain`          | `true` or `false`             | `true`            | Shows rain.                                                           |
+| `show_equivalents`   | `true` or `false`             | `true`            | Shows snow as rain, and rain as snow, when the card shows both.       |
+| `show_watering`      | `true` or `false`             | `true`            | Shows the summary for watering.                                       |
+| `units`              | `auto`, `inches`, or `metric` | `auto`            | Sets the units. With `auto`, they are the units of Home Assistant.    |
+| `weekly_target`      | A number above 0              | 1 inch, or 25 mm  | Sets the rain and melted snow that the plants need in a week.         |
+| `weekly_target_unit` | `in` or `mm`                  | None              | Sets the unit of `weekly_target`. A target needs it.                  |
+| `forecast_source`    | `auto` or `open_meteo`        | `auto`            | Sets where the forecast comes from.                                   |
+| `past_source`        | `auto` or `open_meteo`        | `auto`            | Sets where the rain and melted snow of the past days come from.       |
+| `snow_source`        | `auto` or `estimate`          | `auto`            | Uses the snow reports of nearby stations, or only estimates the snow. |
 
 This example shows the past two weeks and the forecast at the airport of
 Buffalo, New York, with a higher weekly target:
@@ -87,10 +91,14 @@ the United States, the card also uses the
 reports of [ACIS](https://www.rcc-acis.org/), most of which come from the
 volunteers of [CoCoRaHS](https://www.cocorahs.org/).
 
+The options `forecast_source`, `past_source`, and `snow_source` can turn off the
+services of the United States. The card then does not ask them, and uses
+Open-Meteo or an estimate instead.
+
 > [!IMPORTANT]
-> The browser sends the location of the card to these services, rounded to about
-> 1 km (0.6 miles). It is the home location of Home Assistant, unless the
-> options of the card name another place.
+> The browser sends the location of the card to the services that the card asks,
+> rounded to about 1 km (0.6 miles). It is the home location of Home Assistant, unless the
+> options of the card name another location.
 
 [Where the weather comes from](https://github.com/jeffjensen/ha-precipitation-card/tree/main/docs/weather-sources.adoc) explains what each
 service is for, and how accurate it is.

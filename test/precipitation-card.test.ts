@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createStubConfig } from "../src/card-editor";
 import { TEXT } from "../src/constants";
 import type { CardConfig, HomeAssistant } from "../src/home-assistant";
 import type { Readings } from "../src/precipitation";
@@ -146,7 +147,7 @@ describe("PrecipitationCard editor", () => {
     const fields = PrecipitationCard.getConfigForm().schema;
 
     expect(fields.length).toBeGreaterThan(0);
-    expect(PrecipitationCard.getStubConfig()).toEqual({ units: "auto" });
+    expect(PrecipitationCard.getStubConfig()).toEqual(createStubConfig());
   });
 });
 

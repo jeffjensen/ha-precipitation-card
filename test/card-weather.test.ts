@@ -125,6 +125,25 @@ describe("The weather of the card", () => {
     expect(loadModel).toHaveBeenLastCalledWith(DENVER);
   });
 
+  it("comes from the services that the options name", async () => {
+    loadModel.mockResolvedValue({
+      timeZone: "America/Detroit",
+      hours: SAMPLE_READINGS.forecastHours,
+    });
+    const card = await showCard();
+    expect(textOf(card, ".notice")).toContain("National Weather Service");
+
+    configure(card, {
+      forecast_source: "open_meteo",
+      past_source: "open_meteo",
+      snow_source: "estimate",
+    });
+    await settle(card);
+
+    expect(loadModel).toHaveBeenCalledTimes(2);
+    expect(card.shadowRoot?.querySelector(".notice")).toBeNull();
+  });
+
   it("does not load again when the options change something else", async () => {
     const card = await showCard();
 

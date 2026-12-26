@@ -78,7 +78,7 @@ describe("createConfigForm", () => {
     },
   );
 
-  it("offers every unit that the card accepts", () => {
+  it("offers every choice that the card accepts", () => {
     const valuesOf = (name: string) => {
       const { selector } = findField(name);
       return "select" in selector
@@ -88,6 +88,9 @@ describe("createConfigForm", () => {
 
     expect(valuesOf(OPTION.units)).toEqual(["auto", "inches", "metric"]);
     expect(valuesOf(OPTION.weeklyTargetUnit)).toEqual(["in", "mm"]);
+    expect(valuesOf(OPTION.forecastSource)).toEqual(["auto", "open_meteo"]);
+    expect(valuesOf(OPTION.pastSource)).toEqual(["auto", "open_meteo"]);
+    expect(valuesOf(OPTION.snowSource)).toEqual(["auto", "estimate"]);
   });
 
   it("has a switch for each part of the card", () => {
@@ -141,12 +144,25 @@ describe("createConfigForm", () => {
     expect(smallest).toBeLessThanOrEqual(0.01);
   });
 
-  it("keeps the map closed until the user opens it", () => {
-    const section = items.find(({ name }) => name === "location_section");
+  it.each(["location_section", "sources_section"])(
+    "keeps the %s closed until the user opens it",
+    (name) => {
+      const section = items.find((item) => item.name === name);
 
-    expect(section).toMatchObject({ type: "expandable" });
-    expect(section).not.toHaveProperty("expanded");
-  });
+      expect(section).toMatchObject({ type: "expandable" });
+      expect(section).not.toHaveProperty("expanded");
+    },
+  );
+
+  it.each([OPTION.forecastSource, OPTION.pastSource, OPTION.snowSource])(
+    "always shows %s, and explains its automatic choice",
+    (name) => {
+      const field = findField(name);
+
+      expect(field.visible).toBeUndefined();
+      expect(form.computeHelper(field)).toContain("Automatic: ");
+    },
+  );
 
   it("explains where the location comes from", () => {
     const section = items.find(({ name }) => name === "location_section");
@@ -160,10 +176,15 @@ describe("createConfigForm", () => {
 });
 
 describe("createStubConfig", () => {
-  it("shows a new card with the units of Home Assistant", () => {
+  it("gives every list of a new card its default", () => {
     const stub = createStubConfig();
 
-    expect(stub).toEqual({ units: "auto" });
+    expect(stub).toEqual({
+      units: "auto",
+      forecast_source: "auto",
+      past_source: "auto",
+      snow_source: "auto",
+    });
     expect(parseConfig({ type: TYPE, ...stub })).toEqual(
       parseConfig({ type: TYPE }),
     );
