@@ -95,7 +95,7 @@ npx vitest run -t "tells the dashboard the height"
   - Always commit any needed doc updates with their corresponding feature or bug changes.
   - Consequence changes belong in the same commit as the change that caused them. Example: if a production fix makes a previously-broken feature work, updating additional files for that feature now working is a consequence of that fix and belongs in the same commit, not a separate one.
   - Before every commit on a branch, check whether the change corrects, completes, extends or reverts a change that a commit not yet on main made on the same topic: run `git log --oneline <base>..HEAD -- <files>` and `git blame <base>..HEAD -L <lines>` on the lines being changed or next to them.
-    - `<base>` is `main`. For a branch that grows from a release tag newer than its fork point from main, it is that tag, such as `hapc-3.5.4`: there, `main..HEAD` also lists released commits, which no `fixup!` may target.
+    - `<base>` is `main`. For a branch that grows from a release tag newer than its fork point from main, it is that tag, such as `3.5.4`: there, `main..HEAD` also lists released commits, which no `fixup!` may target.
     - First list the branch's commits on the same files (`git log <base>..HEAD -- <files>`) and read what each changed (`git show`); a commit can be the same topic without touching the same lines. Blame only adds line-level evidence.
     - If such a commit exists, commit as `fixup! <its subject>` (or `amend! <its subject>` when its message must change), never as a new commit. This applies to review rounds, findings plans and later sessions too: a finding in unmerged code is a fixup of the commit that introduced it.
     - Only a change to code that is on main or released gets a commit of its own.
@@ -147,7 +147,7 @@ npx vitest run -t "tells the dashboard the height"
   - In issues, do not refer to files that are not committed.
   - Pass `--paginate` to a `gh api` call that lists something: without it, the call returns only the first 30 items and does not say so.
   - When a commit with a `Refs:` line lands on a working branch, a cherry-picked commit included, set three fields of that issue right then, without asking: do not leave them for the release.
-    - Milestone: the release the branch ships in, which is the next patch for a branch from a release branch (`3.5.4` from `releases/3.5.x`) and the next minor release for a branch from main, or for a minor's work branch that starts at a patch tag (`3.6.0` from `hapc-3.5.4`).
+    - Milestone: the release the branch ships in, which is the next patch for a branch from a release branch (`3.5.4` from `releases/3.5.x`) and the next minor release for a branch from main, or for a minor's work branch that starts at a patch tag (`3.6.0` from the tag `3.5.4`).
     - Project Status: In progress.
     - Assignee: the commit's author.
     - For an issue that is already closed, change only the milestone, and only to an earlier release.
