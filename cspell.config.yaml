@@ -3,6 +3,7 @@ version: "0.2"
 language: en-US
 ignorePaths:
   - .git/
+  - .vitest/
   - coverage/
   - dist/
   - node_modules/
@@ -16,6 +17,7 @@ words:
   - dbunit
   - esbenp
   - eslintcache
+  - fontface
   - gitbugtraq
   - gpgsig
   - hapc
@@ -32,3 +34,5 @@ words:
   - outfile
   - runem
   - tseslint
+  - unhover
+  - vitest

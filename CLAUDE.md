@@ -26,6 +26,9 @@ npm run build
 # Run one test file
 npx vitest run test/precipitation-card.test.ts
 
+# Run only the tests in a real browser
+npm run check:browser
+
 # Run the tests whose name contains a text
 npx vitest run -t "tells the dashboard the height"
 ```
@@ -44,6 +47,7 @@ npx vitest run -t "tells the dashboard the height"
 - **Snow as rain, and rain as snow.** The two directions differ on purpose. Snow counts as the water that is not rain, so that both add up to the water of the watering summary. Rain counts as snow ten times as deep, because it is too warm for a ratio by temperature.
 - **Units.** Amounts are in mm of water, cm of snow, and °C everywhere. Only `AmountFormat` in `src/units.ts` converts them, for display.
 - **Sample data.** `test/sample-readings.ts` has invented weather. Keep it out of `src`, so that no dashboard can show it.
+- **Browser tests.** `test/browser` checks in Edge what happy-dom cannot: sizes, colors, and real input. `*.browser.ts` runs on a laptop with a mouse and a touchscreen, and `*.phone.ts` on a page that never has a mouse. `test/browser/dashboard.ts` has the font and the theme colors of Home Assistant.
 - **Card type.** Dashboards use `custom:ha-precipitation-card`, but the `type` in `window.customCards` has no `custom:`, because Home Assistant adds it. Review bots report this as a mistake; it is not one.
 - **Home Assistant types.** Home Assistant publishes no package with its dashboard types, so `src/home-assistant.ts` declares the few that the card uses.
 - **Reactive properties.** Declare them with `static properties` and `declare` fields. With the ES2022 target, an ordinary class field hides the property that Lit creates, and the card does not update.

@@ -12,6 +12,8 @@ A folder that a cloud drive synchronizes, such as Google Drive, is slow and can 
 . Optional: open the folder in VS Code, and accept the extensions that it recommends.
 On each save, VS Code then formats the file and fixes what it can.
 It does not format AsciiDoc files, so use `npm run format` for those.
+. On a computer without Windows, install https://www.microsoft.com/edge[Microsoft Edge] for the browser tests.
+Windows already has it.
 
 == Run the checks
 
@@ -29,7 +31,8 @@ The checks run at the same time, and every line starts with the name of its chec
 |`npm run check:types` |Checks the TypeScript types.
 |`npm run check:spelling` |Checks the spelling.
 Add a correct word that it does not know to `cspell.config.yaml`.
-|`npm run check:tests` |Runs the tests, and fails if they cover less than 95% of the card's code and the AsciiDoc formatter.
+|`npm run check:browser` |Runs the tests that need a real browser, in Edge without a window.
+|`npm run check:tests` |Runs the other tests, and fails if they cover less than 95% of the card's code and the AsciiDoc formatter.
 The build script and the documentation check have no tests of their own, because the other commands run them.
 |===
 
@@ -40,6 +43,12 @@ To fix the format of every file, run `npm run format`.
 * `npm test` runs the tests again after each save.
 * `npm run check:tests` runs them once and measures the coverage.
 Open `coverage/index.html` to see which lines have no test.
+* `npx vitest --config vitest.browser.config.ts --browser.headless=false` runs the browser tests in a window, and again after each save.
+
+Most tests use happy-dom, which imitates a browser but calculates no sizes and no colors.
+The tests in `test/browser` check those in Edge, with the font and the theme colors of Home Assistant, and use a real mouse, keyboard, and touch.
+When one fails, Vitest saves a picture of the page in `.vitest/attachments`.
+They do not run in Safari or Firefox, and not in a real Home Assistant.
 
 == Build
 

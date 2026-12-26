@@ -29,7 +29,7 @@ See link:development.adoc[Develop the card] for the other commands.
 A pull request from this repository shows the run of its last push, and its own run is skipped.
 Pass `--workflow ci.yml` to `ci_summary.py`.
 It does not know the cause of a failed check, but each line of the log starts with the name of its check.
-CI does not test a real Home Assistant or any browser.
+CI tests the card in Edge, but not in Safari, in Firefox, or in a real Home Assistant.
 
 To check the tip of a branch, use `verify_copy.sh` with these steps.
 The first one is necessary, because the check of the documents asks Git for its files:
@@ -61,7 +61,7 @@ A version of the script that gives the build its own input checks only the first
 Use a clone at the commit instead, and run `npm ci` in it.
 Write the probes in TypeScript, and run them with a Vitest configuration of their own.
 Set `silent: false` and `reporters: ["verbose"]` there, because the default reporter hides what a passing test prints.
-* *Layout.* happy-dom calculates no sizes, so measure the layout in a real browser, such as Edge with `--headless=new --dump-dom`.
+* *Layout.* happy-dom calculates no sizes, so write a probe of the layout like the tests in `test/browser`, and run it with `vitest.browser.config.ts`.
 * *Time zones.* Run the tests with `TZ` set to `America/Los_Angeles`, `Pacific/Kiritimati`, and `Asia/Kolkata`.
 The days depend on the time zone of the location, never on that of the computer.
 * *Mutations.* `mutsweep.py` needs Maven, so change one line in memory with a Vite plugin, or in a copy.
