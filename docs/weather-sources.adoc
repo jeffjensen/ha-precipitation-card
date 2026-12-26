@@ -1,0 +1,130 @@
+= Where the weather comes from
+
+Which services the card asks, why, and what to know about their data.
+The browser asks them directly, and none of them needs an account or a key.
+
+== The services
+
+[cols="1,2,2"]
+|===
+|Data |In the United States |Everywhere else
+
+|Water of the past days
+|https://mesonet.agron.iastate.edu/iemre/[Iowa State University], from radar and rain gauges, in the lower 48 states
+|Open-Meteo
+
+|Measured snow
+|https://www.rcc-acis.org/[ACIS], from airports and volunteers within 5 km (3 miles), or else an estimate
+|An estimate
+
+|Forecast
+|https://www.weather.gov/[National Weather Service] for the next 3 to 8 days, then Open-Meteo
+|Open-Meteo
+
+|Temperature and time zone
+|https://open-meteo.com/[Open-Meteo]
+|Open-Meteo
+|===
+
+The time zone tells the card which services cover the place.
+A place outside the United States is therefore never sent to the services of the United States.
+
+When a service of the United States does not answer, the card says so, and tries again after 10 minutes.
+Until then, it keeps the earlier amounts of the days that are over, and uses Open-Meteo for the rest.
+Without Open-Meteo, the card shows its last weather and the time of it.
+
+== Why these services
+
+=== Rain
+
+These are weekly totals from June 1 through August 30, 2026, compared with the gauges of 7 airports:
+
+[cols="2,1,2"]
+|===
+|Service |Average miss |Agrees on "at least 1 inch this week"
+
+|Iowa State |0.12 in |97%
+|Open-Meteo |0.63 in |70%
+|===
+
+The gauges of airports can be a part of the data of Iowa State, which would flatter it.
+
+=== Snow forecast
+
+These are forecasts for the next day from December 1, 2025 through February 28, 2026, compared with the reports of 6 airports.
+On 96 days, at least 1 inch of snow fell.
+The card calculates the snow from water and temperature, so the table does the same:
+
+[cols="2,1,1,1"]
+|===
+|Forecast |Average miss on those days |Days it saw |False alarms
+
+|National Blend of Models |1.70 in |62 of 96 |22 of 84
+|Open-Meteo |1.98 in |75 of 96 |36 of 111
+|===
+
+The National Blend of Models is what the forecasters of the National Weather Service start from.
+This comparison does not include their own forecast.
+
+The snow amounts of the services themselves are not better.
+Those of the National Blend missed by 1.65 inches on the same days, and those of Open-Meteo by 2.26 inches.
+
+=== Snow reports
+
+Without a report, the card estimates the snow from the water of the day and the temperature.
+A report is better only when the station is near.
+These are the reports of volunteers near 4 airports in the same winter, and the estimates for the airports, both compared with the snow at the airports:
+
+[cols="2,1,1"]
+|===
+|Distance |Average miss of the report on days with 1 inch or more |Average miss of the estimate
+
+|Up to 5 km |1.11 in |1.28 in
+|5 to 10 km |1.55 in |1.50 in
+|10 to 15 km |1.54 in |1.40 in
+|15 to 20 km |1.66 in |1.26 in
+|===
+
+The gauges of airports can flatter the estimate, because they can be a part of the data of Iowa State.
+
+Most volunteers report in the morning what fell in the 24 hours before, so the card counts a morning report for the day before.
+Up to 5 km from the airports, the reports then saw 51 of 68 snowy days, and only 32 with the date of the report.
+
+== What to know about the data
+
+* The days of Iowa State are those of Central time.
+In the other time zones, the water of an hour or two around midnight counts for the day before or after.
+* Iowa State has no amounts for a request that covers two years, so the card asks for each year alone.
+* Only the request of Iowa State for a single day has the water of today.
+Iowa State adds each hour to it about 10 minutes after the hour ends, so the card counts an hour as observed after 15 minutes.
+* Snow reports arrive in the morning, or a day later.
+Until then, the card estimates the snow.
+* ACIS can need 20 seconds, so the card shows the other data first.
+* The forecast ends after 14 days, because no service has a complete 15th day everywhere.
+
+== What the services learn
+
+The card sends the latitude and the longitude, rounded to two decimals, which is about 1 km (0.6 miles).
+As with every website, a service also sees the IP address.
+
+The card asks once an hour while a dashboard shows it, and keeps the last weather in the storage of the browser.
+All cards of a dashboard with the same place share the answers.
+
+== Terms
+
+* Open-Meteo: free for non-commercial use, up to 10,000 requests a day, with a link next to the data, which the card shows.
+See its https://open-meteo.com/en/terms[terms].
+* Iowa State: in the public domain, and it appreciates the credit.
+See its https://mesonet.agron.iastate.edu/disclaimer.php[terms].
+* ACIS: free, without a warranty, because recent reports are preliminary and can have errors.
+See its https://www.rcc-acis.org/termsOfUse[terms].
+* CoCoRaHS, the network of most volunteers in ACIS: under the CC BY 4.0 license, which requires the credit that the card shows.
+See its https://www.cocorahs.org/Content.aspx?page=dataUsagePolicy[terms].
+* National Weather Service: in the public domain.
+See its https://www.weather.gov/disclaimer[terms].
+
+== Add or replace a service
+
+Each service has its own file in `src/sources`, and returns the types of `src/precipitation.ts`.
+`WEATHER_SOURCES` in `src/weather-loader.ts` says which service gives which part.
+A service must allow requests from a browser, and cannot need a key: anyone who can open the dashboard could read the key.

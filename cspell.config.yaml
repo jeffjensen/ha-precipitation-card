@@ -9,11 +9,14 @@ ignorePaths:
   - node_modules/
   - package-lock.json
 words:
+  - Adak
   - adoc
   - Asciidoctor
   - autosquash
   - bbox
   - bugtraq
+  - Ciudad
+  - CoCoRaHS
   - dbaeumer
   - dbunit
   - edate
@@ -36,12 +39,14 @@ words:
   - lovelace
   - mesonet
   - Meteo
+  - Metlakatla
   - mrms
   - multiday
   - mutsweep
   - nvmrc
   - oneline
   - outfile
+  - Pago
   - precip
   - runem
   - sdate
@@ -50,3 +55,4 @@ words:
   - unhover
   - unixtime
   - vitest
+  - Yakutat
