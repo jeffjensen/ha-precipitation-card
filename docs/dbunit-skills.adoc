@@ -28,6 +28,8 @@ It does not check the comments, the texts of the card, and the documents, so rea
 See link:development.adoc[Develop the card] for the other commands.
 * *CI.* `ci.yml` runs `npm run check` on Linux and on Windows, for a push to any branch and for a pull request from a fork.
 A pull request from this repository shows the run of its last push, and GitHub skips its own run.
+Its job for the Marketplace does not run for a pull request, and fails until a release has the file of the card.
+Until then, `continue-on-error` lets the run pass when only that job fails.
 Pass `--workflow ci.yml` to `ci_summary.py`.
 It does not know the cause of a failed check, but each line of the log starts with the name of its check.
 CI tests the card in Edge and WebKit, but not in Safari itself, in Firefox, or in a real Home Assistant.
