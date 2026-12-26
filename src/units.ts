@@ -15,7 +15,7 @@ export type UnitsSetting = "auto" | Units;
 export type Quantity = "water" | "snow";
 
 export const MM_PER_INCH = 25.4;
-const CM_PER_INCH = 2.54;
+export const CM_PER_INCH = 2.54;
 
 /** Home Assistant's name for inches of precipitation. */
 const HOME_ASSISTANT_INCHES = "in";

@@ -12,9 +12,12 @@ words:
   - adoc
   - Asciidoctor
   - autosquash
+  - bbox
   - bugtraq
   - dbaeumer
   - dbunit
+  - edate
+  - elems
   - esbenp
   - eslintcache
   - fontface
@@ -41,6 +44,7 @@ words:
   - outfile
   - precip
   - runem
+  - sdate
   - timeformat
   - tseslint
   - unhover
