@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Home Assistant dashboard card that shows snow and rain for each of the past days, and the forecast for each. It is a Lit web component in TypeScript, and it is only a card: there is no Home Assistant integration and no Python code. The browser gets the data from free weather services that need no account and no key.
 
-The card draws its chart from its `readings` property, but nothing sets that property yet, because the weather sources are not chosen. On a dashboard, it still shows a note.
+[Where the weather comes from](docs/weather-sources.adoc) says which services the card asks, and why.
 
 ## Build and Test Commands
 
@@ -41,12 +41,14 @@ npx vitest run -t "tells the dashboard the height"
 
 - **Entry point and card.** `src/ha-precipitation-card.ts` registers the element and its card picker entry, and `src/precipitation-card.ts` is the element. Keep them apart, so that a test can load the card without registering it.
 - **One file.** Home Assistant loads only `dist/ha-precipitation-card.js`, so esbuild puts Lit into it, and `scripts/build.js` fails when the file still imports something. The Marketplace finds the file by its name, which must be the name of the repository.
+- **From services to weather.** Each file in `src/sources` asks one service. `src/weather-loader.ts` combines them into `Readings`, `src/weather-feed.ts` keeps the weather of a place up to date for all cards of the page, and `src/weather-storage.ts` keeps it in the browser. Only the entry point connects the card to them, through `PrecipitationCard.feeds`, so a test of the element never asks a service.
 - **From weather to chart.** `Readings` in `src/precipitation.ts` is the only form of weather data that the card knows, whichever service it comes from. `src/daily-totals.ts` turns it into days, `src/card-view.ts` turns the days into texts and bar sizes, and `src/chart-template.ts` and the element only draw them.
 - **Options and editor.** `src/config.ts` checks the options, and `src/card-editor.ts` describes the form from which Home Assistant creates the editor. The form has no `assertConfig`: when that throws, Home Assistant closes the form and shows the code editor. The card's own `setConfig` reports a wrong value in the preview instead.
+- **Location.** `WeatherFeeds` rounds the place before any service gets it. Keep the place out of messages and logs.
 - **Unknown amounts.** An amount that nobody reported is `null`, never 0, and the card shows it as unknown.
 - **Snow as rain, and rain as snow.** The two directions differ on purpose. Snow counts as the water that is not rain, so that both add up to the water of the watering summary. Rain counts as snow ten times as deep, because it is too warm for a ratio by temperature.
 - **Units.** Amounts are in mm of water, cm of snow, and °C everywhere. Only `AmountFormat` in `src/units.ts` converts them, for display.
-- **Sample data.** `test/sample-readings.ts` has invented weather. Keep it out of `src`, so that no dashboard can show it.
+- **Sample data.** `test/sample-readings.ts` has invented weather. Keep it out of `src`, so that no dashboard can show it. `test/no-network.ts` makes a test fail when it asks a real service.
 - **Browser tests.** `test/browser` checks in Edge and WebKit what happy-dom cannot: sizes, colors, and real input. `*.browser.ts` runs on a laptop with a mouse and a touchscreen, and `*.phone.ts` on a page that never has a mouse. `test/browser/dashboard.ts` has the font and the theme colors of Home Assistant.
 - **Card type.** Dashboards use `custom:ha-precipitation-card`, but the `type` in `window.customCards` has no `custom:`, because Home Assistant adds it. Review bots report this as a mistake; it is not one.
 - **Home Assistant types.** Home Assistant publishes no package with its dashboard types, so `src/home-assistant.ts` declares the few that the card uses.

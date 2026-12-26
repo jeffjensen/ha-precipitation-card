@@ -1,0 +1,263 @@
+/**
+ * Tests how the card follows the weather of its place, and what it says about
+ * the services.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { SERVICES, TEXT } from "../src/constants";
+import type { HomeAssistant, ProfileLocale } from "../src/home-assistant";
+import { PrecipitationCard } from "../src/precipitation-card";
+import { RequestError } from "../src/sources/json-request";
+import { WeatherFeeds } from "../src/weather-feed";
+import {
+  type Weather,
+  WeatherLoader,
+  type WeatherSources,
+} from "../src/weather-loader";
+import { WeatherStorage } from "../src/weather-storage";
+import { SAMPLE_NOW, SAMPLE_READINGS, createWeather } from "./sample-readings";
+
+customElements.define("test-weather-card", PrecipitationCard);
+
+const MARQUETTE = { latitude: 46.53, longitude: -87.55 };
+const DENVER = { latitude: 39.85, longitude: -104.66 };
+
+function createHass(
+  home = MARQUETTE,
+  profile: Partial<ProfileLocale> = {},
+): HomeAssistant {
+  return {
+    config: {
+      ...home,
+      time_zone: "America/Denver",
+      unit_system: { accumulated_precipitation: "in" },
+    },
+    locale: {
+      language: "en",
+      number_format: "language",
+      time_format: "language",
+      time_zone: "local",
+      ...profile,
+    },
+  };
+}
+
+/** The dashboard gives the options of the card together with its type. */
+function configure(
+  card: PrecipitationCard,
+  options: Readonly<Record<string, unknown>>,
+): void {
+  card.setConfig({ type: "custom:ha-precipitation-card", ...options });
+}
+
+const loadModel = vi.fn<WeatherSources["loadModel"]>();
+
+/** Creates new feeds, as each page does. The storage keeps the weather. */
+function createFeeds(): WeatherFeeds {
+  const none = () => Promise.reject(new Error("Not covered"));
+  const loader = new WeatherLoader({
+    loadModel,
+    loadForecast: none,
+    loadPastWater: none,
+    loadSnowReports: none,
+  });
+  return new WeatherFeeds(loader, new WeatherStorage(() => localStorage));
+}
+
+/** Lets the answers arrive, and the card draw them. */
+async function settle(card: PrecipitationCard): Promise<void> {
+  await vi.advanceTimersByTimeAsync(0);
+  await card.updateComplete;
+}
+
+async function showCard(
+  options: Readonly<Record<string, unknown>> = {},
+): Promise<PrecipitationCard> {
+  const card = new PrecipitationCard();
+  configure(card, options);
+  card.hass = createHass();
+  document.body.append(card);
+  await settle(card);
+  return card;
+}
+
+function textOf(card: PrecipitationCard, selector: string): string | null {
+  const text = card.shadowRoot?.querySelector(selector)?.textContent;
+  return text?.replaceAll(/\s+/g, " ").trim() ?? null;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: SAMPLE_NOW });
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  loadModel.mockReset();
+  loadModel.mockResolvedValue({
+    timeZone: "Europe/London",
+    hours: SAMPLE_READINGS.forecastHours,
+  });
+  PrecipitationCard.feeds = createFeeds();
+});
+
+afterEach(() => {
+  document.body.replaceChildren();
+  PrecipitationCard.feeds = null;
+  localStorage.clear();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+describe("The weather of the card", () => {
+  it("is that of the home, until the options name another place", async () => {
+    const card = await showCard();
+    expect(loadModel).toHaveBeenLastCalledWith(MARQUETTE);
+    expect(card.shadowRoot?.querySelectorAll(".day")).toHaveLength(18);
+
+    configure(card, { location: DENVER });
+    await settle(card);
+    expect(loadModel).toHaveBeenLastCalledWith(DENVER);
+  });
+
+  it("follows the home when it moves", async () => {
+    const card = await showCard();
+
+    card.hass = createHass(DENVER);
+    await settle(card);
+
+    expect(loadModel).toHaveBeenLastCalledWith(DENVER);
+  });
+
+  it("does not load again when the options change something else", async () => {
+    const card = await showCard();
+
+    configure(card, { days_back: 3 });
+    card.hass = createHass();
+    await settle(card);
+
+    expect(loadModel).toHaveBeenCalledTimes(1);
+    expect(card.shadowRoot?.querySelectorAll(".day")).toHaveLength(11);
+  });
+
+  it("stays up to date only while the card is on the page", async () => {
+    const card = await showCard();
+
+    card.remove();
+    await vi.advanceTimersByTimeAsync(3 * 3_600_000);
+    expect(loadModel).toHaveBeenCalledTimes(1);
+
+    document.body.append(card);
+    await settle(card);
+    expect(loadModel).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells that it is loading, and then why it failed", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    loadModel.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const card = await showCard();
+    expect(textOf(card, ".content")).toBe(TEXT.loading);
+
+    fail(new RequestError("No answer", null));
+    await settle(card);
+    expect(textOf(card, ".content")).toBe(
+      "Could not load the weather: Open-Meteo did not answer. The internet " +
+        "connection or the service can be down. The card tries again every " +
+        "10 minutes.",
+    );
+    expect(card.shadowRoot?.querySelector(".credits")).toBeNull();
+  });
+
+  it("tells why it has no newer weather, and how old the weather is", async () => {
+    vi.stubEnv("TZ", "America/Detroit");
+    const card = await showCard();
+    expect(card.shadowRoot?.querySelector(".notice")).toBeNull();
+    loadModel.mockRejectedValue(new RequestError("An error", 503));
+
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    await card.updateComplete;
+
+    expect(textOf(card, ".notice")).toBe(
+      "Could not load new weather: Open-Meteo answered with the error 503. " +
+        "This weather is from Dec 25, 2026, 2:00 PM.",
+    );
+    expect(card.shadowRoot?.querySelectorAll(".day")).toHaveLength(18);
+
+    // 14:00 here is 12:00 at the server in Denver.
+    card.hass = createHass(MARQUETTE, { time_format: "24" });
+    await card.updateComplete;
+    expect(textOf(card, ".notice")).toContain("Dec 25, 2026, 14:00.");
+    card.hass = createHass(MARQUETTE, {
+      time_format: "24",
+      time_zone: "server",
+    });
+    await card.updateComplete;
+    expect(textOf(card, ".notice")).toContain("Dec 25, 2026, 12:00.");
+    const { config, locale } = card.hass;
+    card.hass = { config: { ...config, time_zone: "Europe/London" }, locale };
+    await card.updateComplete;
+    expect(textOf(card, ".notice")).toContain("Dec 25, 2026, 19:00.");
+  });
+
+  it("does not come from the earlier place after a move", async () => {
+    const card = await showCard();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+    card.hass = createHass(DENVER);
+    await settle(card);
+    await vi.advanceTimersByTimeAsync(40 * 60_000);
+
+    const places = loadModel.mock.calls.map(([place]) => place);
+    expect(places.filter((place) => place.latitude === 46.53)).toHaveLength(1);
+  });
+
+  it("is there at once after a reload of the page", async () => {
+    const first = await showCard();
+    first.remove();
+    PrecipitationCard.feeds = createFeeds();
+
+    const card = await showCard();
+
+    expect(loadModel).toHaveBeenCalledTimes(1);
+    expect(card.shadowRoot?.querySelectorAll(".day")).toHaveLength(18);
+  });
+});
+
+describe("The credits of the card", () => {
+  async function showWeather(changes: Partial<Weather>) {
+    PrecipitationCard.feeds = null;
+    const card = await showCard();
+    card.weather = { ...createWeather(SAMPLE_READINGS), ...changes };
+    await card.updateComplete;
+    return card;
+  }
+
+  it("link to each service whose data the card shows", async () => {
+    const card = await showWeather({});
+
+    expect(textOf(card, ".credits")).toBe(
+      "Weather data by Open-Meteo.com, National Weather Service, Iowa State " +
+        "University, ACIS, and CoCoRaHS",
+    );
+    const links = [
+      ...(card.shadowRoot?.querySelectorAll<HTMLAnchorElement>(".credits a") ??
+        []),
+    ].map((link) => link.getAttribute("href"));
+    expect(links).toEqual(Object.values(SERVICES).map(({ url }) => url));
+  });
+
+  it("name only the services that gave data", async () => {
+    const card = await showWeather({ sources: ["openMeteo"] });
+
+    expect(textOf(card, ".credits")).toBe("Weather data by Open-Meteo.com");
+  });
+
+  it("tell which service did not answer", async () => {
+    const card = await showWeather({ failedSources: ["iowaState", "acis"] });
+
+    expect(textOf(card, ".notice")).toBe(
+      "No answer from Iowa State University and ACIS, so some amounts can be " +
+        "less exact.",
+    );
+  });
+});

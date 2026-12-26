@@ -79,7 +79,15 @@ export const EDITOR_TEXT = {
 
 /** Texts that the card shows. */
 export const TEXT = {
-  notReady: "This card is in development and does not show weather data yet.",
+  loading: "Loading the weather…",
+  notLoaded: (cause: string) =>
+    `Could not load the weather: ${cause} The card tries again every 10 ` +
+    "minutes.",
+  weatherDataBy: "Weather data by",
+  outdated: (cause: string, time: string) =>
+    `Could not load new weather: ${cause} This weather is from ${time}.`,
+  lessExact: (services: string) =>
+    `No answer from ${services}, so some amounts can be less exact.`,
   snow: "Snow",
   rain: "Rain",
   unknownLabel: "?",

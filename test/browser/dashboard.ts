@@ -10,7 +10,7 @@ import "../../src/ha-precipitation-card";
 import { CARD_TAG } from "../../src/constants";
 import type { Readings } from "../../src/precipitation";
 import { PrecipitationCard } from "../../src/precipitation-card";
-import { SAMPLE_NOW, SAMPLE_READINGS } from "../sample-readings";
+import { SAMPLE_NOW, SAMPLE_READINGS, createWeather } from "../sample-readings";
 
 const FONT_FOLDER = "../../node_modules/roboto-fontface/fonts/roboto";
 
@@ -107,6 +107,8 @@ export function useDashboard(): void {
   });
 
   beforeEach(() => {
+    // The tests give the weather to the card, so it must not load any.
+    PrecipitationCard.feeds = null;
     // Only the date: Vitest needs the real timers to talk to the browser.
     vi.useFakeTimers({ toFake: ["Date"], now: SAMPLE_NOW });
     applyTheme("light");
@@ -144,10 +146,20 @@ export async function placeCard({
   const card = new PrecipitationCard();
   card.setConfig({ type: `custom:${CARD_TAG}`, ...options });
   card.hass = {
-    config: { unit_system: { accumulated_precipitation: unit } },
-    locale: { language: "en", number_format: "language" },
+    config: {
+      latitude: 46.53,
+      longitude: -87.55,
+      time_zone: "America/Detroit",
+      unit_system: { accumulated_precipitation: unit },
+    },
+    locale: {
+      language: "en",
+      number_format: "language",
+      time_format: "language",
+      time_zone: "local",
+    },
   };
-  card.readings = readings;
+  card.weather = createWeather(readings);
 
   const column = document.createElement("div");
   column.dir = direction;
