@@ -51,9 +51,10 @@ it.each([".watering", ".day:nth-child(10)"])(
   },
 );
 
-it("is one stop of the Tab key, and the arrow keys move inside", async () => {
+it("has one stop of the Tab key in the chart, and the arrow keys move inside", async () => {
   const card = await placeCard({ width: 500 });
   const before = document.createElement("button");
+  // Something to focus after the card, so that the focus stays on the page.
   const after = document.createElement("button");
   document.body.prepend(before);
   document.body.append(after);
@@ -65,8 +66,10 @@ it("is one stop of the Tab key, and the arrow keys move inside", async () => {
   await userEvent.keyboard("{ArrowLeft}");
   await expectDay(card, "Thu, Dec 24");
 
+  // The next stop is a link below the chart, or what follows the card: Safari
+  // leaves out links.
   await userEvent.tab();
-  expect(document.activeElement).toBe(after);
+  expect(focusedDay(card)?.closest(".days") ?? null).toBeNull();
 
   await userEvent.tab({ shift: true });
   expect(focusedDay(card)).toBe(findOne(card, ".day.selected"));

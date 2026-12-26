@@ -1,6 +1,6 @@
 /**
- * The card element that Home Assistant places on a dashboard. It shows a note
- * instead of the chart while it has no weather data.
+ * The card element that Home Assistant places on a dashboard. It shows a text
+ * instead of the chart until it has the weather.
  */
 import {
   LitElement,
@@ -18,17 +18,21 @@ import type { PanelKind } from "./chart-model";
 import { chartStyles, renderChart } from "./chart-template";
 import { type CardOptions, parseConfig } from "./config";
 import { TEXT } from "./constants";
+import { creditsStyles, renderWeatherCredits } from "./credits-template";
 import type {
   CardConfig,
   ConfigForm,
   GridOptions,
   HomeAssistant,
 } from "./home-assistant";
-import type { Readings } from "./precipitation";
 import type { WateringSummary } from "./watering-summary";
+import { WeatherController } from "./weather-controller";
+import type { WeatherFeeds } from "./weather-feed";
+import type { Weather } from "./weather-loader";
 
 /** The heights in a masonry view, in rows of about 50 pixels. */
 const ROWS_OF_DETAILS = 2;
+const ROWS_OF_CREDITS = 1;
 const ROWS_OF_SNOW = 3;
 const ROWS_OF_RAIN = 3;
 const ROWS_OF_WATERING = 2;
@@ -42,23 +46,36 @@ function hasNewSettings(
   old: HomeAssistant | undefined,
 ): boolean {
   return (
+    value?.config.latitude !== old?.config.latitude ||
+    value?.config.longitude !== old?.config.longitude ||
     value?.config.unit_system.accumulated_precipitation !==
       old?.config.unit_system.accumulated_precipitation ||
     value?.locale.language !== old?.locale.language ||
-    value?.locale.number_format !== old?.locale.number_format
+    value?.locale.number_format !== old?.locale.number_format ||
+    value?.config.time_zone !== old?.config.time_zone ||
+    value?.locale.time_format !== old?.locale.time_format ||
+    value?.locale.time_zone !== old?.locale.time_zone
   );
 }
 
 export class PrecipitationCard extends LitElement {
+  /**
+   * Where the cards get their weather. The entry point of the bundle sets it.
+   * Without it, a card asks no service.
+   */
+  static feeds: WeatherFeeds | null = null;
+
   static override properties = {
     hass: { attribute: false },
-    readings: { attribute: false },
+    weather: { attribute: false },
+    loadFailure: { state: true },
     options: { state: true },
     selectedDate: { state: true },
   };
 
   static override styles = [
     chartStyles,
+    creditsStyles,
     css`
       .content {
         padding: 16px;
@@ -178,8 +195,11 @@ export class PrecipitationCard extends LitElement {
   /** Home Assistant sets this, and sets it again after each change. */
   declare hass: HomeAssistant | undefined;
 
-  /** The weather data. */
-  declare readings: Readings | undefined;
+  /** The weather of the place, or `null` before the first answer. */
+  declare weather: Weather | null;
+
+  /** Why the card could not load newer weather, or `null`. */
+  declare protected loadFailure: string | null;
 
   declare protected options: CardOptions | undefined;
 
@@ -188,8 +208,15 @@ export class PrecipitationCard extends LitElement {
 
   #view: CardView | null = null;
 
+  readonly #controller = new WeatherController(this, (feed) => {
+    this.weather = feed.weather;
+    this.loadFailure = feed.failure;
+  });
+
   constructor() {
     super();
+    this.weather = null;
+    this.loadFailure = null;
     this.selectedDate = null;
   }
 
@@ -211,7 +238,8 @@ export class PrecipitationCard extends LitElement {
     const snowRows = showSnow ? ROWS_OF_SNOW : 0;
     const rainRows = showRain ? ROWS_OF_RAIN : 0;
     const wateringRows = showWatering ? ROWS_OF_WATERING : 0;
-    return ROWS_OF_DETAILS + snowRows + rainRows + wateringRows;
+    const ownRows = ROWS_OF_DETAILS + ROWS_OF_CREDITS;
+    return ownRows + snowRows + rainRows + wateringRows;
   }
 
   getGridOptions(): GridOptions {
@@ -238,7 +266,10 @@ export class PrecipitationCard extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues): void {
-    const hasNewContent = ["hass", "readings", "options"].some((name) =>
+    if (changed.has("hass") || changed.has("options")) {
+      this.#followPlace();
+    }
+    const hasNewContent = ["hass", "weather", "options"].some((name) =>
       changed.has(name),
     );
     if (hasNewContent) {
@@ -251,26 +282,51 @@ export class PrecipitationCard extends LitElement {
     return html`
       <ha-card>
         <div class="content">
-          ${this.#view ? this.#renderView(this.#view) : TEXT.notReady}
+          ${this.#view ? this.#renderView(this.#view) : this.#writeStatus()}
+          ${this.#renderCredits()}
         </div>
       </ha-card>
     `;
   }
 
+  #writeStatus(): string {
+    const { loadFailure } = this;
+    return loadFailure === null ? TEXT.loading : TEXT.notLoaded(loadFailure);
+  }
+
+  #renderCredits() {
+    const { hass, weather } = this;
+    if (!hass || !weather) {
+      return nothing;
+    }
+    return renderWeatherCredits(weather, this.loadFailure, hass);
+  }
+
+  #followPlace(): void {
+    const { hass, options } = this;
+    const { feeds } = PrecipitationCard;
+    if (hass && options && feeds) {
+      const place = options.location ?? hass.config;
+      this.#controller.follow(feeds.feedFor(place));
+    }
+  }
+
   /** The view names today, so it is out of date after midnight. */
   #isNewDay(): boolean {
-    if (!this.#view || !this.readings) {
+    if (!this.#view || !this.weather) {
       return false;
     }
-    const today = localDate(new Date(), this.readings.timeZone);
+    const { timeZone } = this.weather.readings;
+    const today = localDate(new Date(), timeZone);
     return today !== this.#view.today;
   }
 
   #createView(): CardView | null {
-    const { hass, readings, options } = this;
-    if (!hass || !readings || !options) {
+    const { hass, weather, options } = this;
+    if (!hass || !weather || !options) {
       return null;
     }
+    const { readings } = weather;
     const today = localDate(new Date(), readings.timeZone);
     return createCardView(readings, options, hass, today);
   }

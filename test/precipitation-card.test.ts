@@ -8,7 +8,7 @@ import { TEXT } from "../src/constants";
 import type { CardConfig, HomeAssistant } from "../src/home-assistant";
 import type { Readings } from "../src/precipitation";
 import { PrecipitationCard } from "../src/precipitation-card";
-import { SAMPLE_NOW, SAMPLE_READINGS } from "./sample-readings";
+import { SAMPLE_NOW, SAMPLE_READINGS, createWeather } from "./sample-readings";
 
 // The browser creates only registered elements.
 customElements.define("test-precipitation-card", PrecipitationCard);
@@ -24,8 +24,18 @@ function createHass(
   numberFormat = "language",
 ): HomeAssistant {
   return {
-    config: { unit_system: { accumulated_precipitation: unit } },
-    locale: { language, number_format: numberFormat },
+    config: {
+      latitude: 46.53,
+      longitude: -87.55,
+      time_zone: "America/Detroit",
+      unit_system: { accumulated_precipitation: unit },
+    },
+    locale: {
+      language,
+      number_format: numberFormat,
+      time_format: "language",
+      time_zone: "local",
+    },
   };
 }
 
@@ -43,7 +53,7 @@ async function showCard({
   const card = new PrecipitationCard();
   card.setConfig({ ...CONFIG, ...options });
   card.hass = hass;
-  card.readings = readings;
+  card.weather = createWeather(readings);
   document.body.append(card);
   await card.updateComplete;
   return card;
@@ -107,15 +117,15 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe("PrecipitationCard without weather data", () => {
-  it("shows a note inside a Home Assistant card", async () => {
+describe("PrecipitationCard without weather", () => {
+  it("tells inside a Home Assistant card that it loads the weather", async () => {
     const card = new PrecipitationCard();
     card.setConfig(CONFIG);
     card.hass = createHass("in");
     document.body.append(card);
     await card.updateComplete;
 
-    expect(textsOf(card, "ha-card .content")).toEqual([TEXT.notReady]);
+    expect(textsOf(card, "ha-card .content")).toEqual([TEXT.loading]);
     expect(findAll(card, ".day")).toHaveLength(0);
   });
 
@@ -142,11 +152,11 @@ describe("PrecipitationCard editor", () => {
 
 describe("PrecipitationCard size", () => {
   it.each([
-    ["everything", {}, 10],
-    ["no snow", { show_snow: false }, 7],
-    ["no rain", { show_rain: false }, 7],
-    ["no summary", { show_watering: false }, 8],
-    ["only rain", { show_snow: false, show_watering: false }, 5],
+    ["everything", {}, 11],
+    ["no snow", { show_snow: false }, 8],
+    ["no rain", { show_rain: false }, 8],
+    ["no summary", { show_watering: false }, 9],
+    ["only rain", { show_snow: false, show_watering: false }, 6],
   ])("tells the dashboard the height for %s", (_name, options, rows) => {
     const card = new PrecipitationCard();
     card.setConfig({ ...CONFIG, ...options });
@@ -157,7 +167,7 @@ describe("PrecipitationCard size", () => {
   it("has a size before the dashboard configures it", () => {
     const card = new PrecipitationCard();
 
-    expect(card.getCardSize()).toBe(10);
+    expect(card.getCardSize()).toBe(11);
     expect(card.getGridOptions()).toEqual({ columns: 12, min_columns: 6 });
   });
 });

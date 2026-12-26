@@ -97,15 +97,28 @@ export interface FrontendLocale {
   readonly number_format: string;
 }
 
+/** The parts of the profile that only a time needs. */
+export interface ProfileLocale extends FrontendLocale {
+  /** `12`, `24`, `language`, or `system` for that of the browser. */
+  readonly time_format: string;
+  /** `local` for that of the browser, or `server`. */
+  readonly time_zone: string;
+}
+
 /** The parts of Home Assistant's `hass` object that the card reads. */
 export interface HomeAssistant {
   readonly config: {
+    /** The location of the home. */
+    readonly latitude: number;
+    readonly longitude: number;
+    /** The time zone of the server, such as `America/Detroit`. */
+    readonly time_zone: string;
     readonly unit_system: {
       /** `in` or `mm`. */
       readonly accumulated_precipitation: string;
     };
   };
-  readonly locale: FrontendLocale;
+  readonly locale: ProfileLocale;
 }
 
 declare global {

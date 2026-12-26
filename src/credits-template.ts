@@ -1,0 +1,73 @@
+/**
+ * Draws the lines below the weather: which services gave the data, and what is
+ * wrong with it. The license of Open-Meteo requires a link next to its data.
+ */
+import { type TemplateResult, css, html, nothing } from "lit";
+
+import { SERVICES, TEXT } from "./constants";
+import type { HomeAssistant } from "./home-assistant";
+import { createTimeFormat } from "./time-format";
+import type { SourceId, Weather } from "./weather-loader";
+
+export const creditsStyles = css`
+  .credits,
+  .notice {
+    margin-top: 12px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--secondary-text-color);
+  }
+
+  .credits a {
+    color: inherit;
+  }
+`;
+
+/** Writes lists as the other texts of the card, which are in English. */
+const LIST = new Intl.ListFormat("en-US");
+
+function renderLink(source: SourceId): TemplateResult {
+  const { name, url } = SERVICES[source];
+  return html`<a href=${url} target="_blank" rel="noreferrer">${name}</a>`;
+}
+
+function renderCredits(sources: readonly SourceId[]): TemplateResult {
+  // The list has the numbers of the services, and commas between them.
+  const parts = LIST.formatToParts(sources.map((_, index) => String(index)));
+  const links = parts.map(({ type, value }) => {
+    const source = type === "element" ? sources[Number(value)] : undefined;
+    return source ? renderLink(source) : value;
+  });
+  return html`<div class="credits">${TEXT.weatherDataBy} ${links}</div>`;
+}
+
+function writeNotice(
+  { loadedAt, failedSources }: Weather,
+  loadFailure: string | null,
+  hass: HomeAssistant,
+): string | null {
+  if (loadFailure !== null) {
+    const time = createTimeFormat(hass).format(loadedAt);
+    return TEXT.outdated(loadFailure, time);
+  }
+  if (failedSources.length === 0) {
+    return null;
+  }
+  const names = failedSources.map((source) => SERVICES[source].name);
+  return TEXT.lessExact(LIST.format(names));
+}
+
+/**
+ * @param loadFailure why the card could not load newer weather, or `null`
+ */
+export function renderWeatherCredits(
+  weather: Weather,
+  loadFailure: string | null,
+  hass: HomeAssistant,
+): TemplateResult {
+  const notice = writeNotice(weather, loadFailure, hass);
+  return html`
+    ${notice === null ? nothing : html`<div class="notice">${notice}</div>`}
+    ${renderCredits(weather.sources)}
+  `;
+}

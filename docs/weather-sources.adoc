@@ -31,7 +31,7 @@ A place outside the United States is therefore never sent to the services of the
 
 When a service of the United States does not answer, the card says so, and tries again after 10 minutes.
 Until then, it keeps the earlier amounts of the days that are over, and uses Open-Meteo for the rest.
-Without Open-Meteo, the card shows its last weather and the time of it.
+Without Open-Meteo, the card shows its last weather, the time of it, and why it could not load a newer one.
 
 == Why these services
 
