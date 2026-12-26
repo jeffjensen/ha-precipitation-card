@@ -30,6 +30,21 @@ export const OPTION = {
   weeklyTargetUnit: "weekly_target_unit",
 } as const;
 
+/** The names and the addresses of the weather services, for the credits. */
+export const SERVICES = {
+  openMeteo: { name: "Open-Meteo.com", url: "https://open-meteo.com/" },
+  weatherService: {
+    name: "National Weather Service",
+    url: "https://www.weather.gov/",
+  },
+  iowaState: {
+    name: "Iowa State University",
+    url: "https://mesonet.agron.iastate.edu/",
+  },
+  acis: { name: "ACIS", url: "https://www.rcc-acis.org/" },
+  cocorahs: { name: "CoCoRaHS", url: "https://www.cocorahs.org/" },
+} as const;
+
 /** Texts that the card's editor shows. */
 export const EDITOR_TEXT = {
   labels: {

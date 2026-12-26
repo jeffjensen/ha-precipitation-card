@@ -16,7 +16,7 @@ import { requestJson } from "./json-request";
 
 const ADDRESS = "https://mesonet.agron.iastate.edu/iemre";
 const TIMEOUT_MS = 20_000;
-const TIME_ZONE = "America/Chicago";
+export const RADAR_TIME_ZONE = "America/Chicago";
 
 /** West of Central time, the first day of the chart can be a day earlier. */
 const DAYS = DAYS_BACK.max + 1;
@@ -56,7 +56,7 @@ export async function loadRadarWater(
   place: Coordinates,
   now: Date,
 ): Promise<ReadonlyMap<CalendarDate, number>> {
-  const today = localDate(now, TIME_ZONE);
+  const today = localDate(now, RADAR_TIME_ZONE);
   const past = { first: addDays(today, -DAYS), last: addDays(today, -1) };
   // Only the request for a single day has the water of today.
   const [todayOnly, ...pastDays] = await Promise.all([
