@@ -225,7 +225,7 @@ describe("PrecipitationCard size", () => {
   it.each([
     ["everything", {}, 13],
     ["no title", { show_title: false }, 12],
-    ["no location", { show_location: false }, 12],
+    ["no location", { show_location: false }, 13],
     ["no snow", { show_snow: false }, 10],
     ["no rain", { show_rain: false }, 10],
     ["no summary", { show_watering: false }, 11],

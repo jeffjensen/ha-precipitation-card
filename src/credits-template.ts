@@ -1,6 +1,7 @@
 /**
- * Draws the lines below the weather: which services gave the data, and what is
- * wrong with it. The license of Open-Meteo requires a link next to its data.
+ * Draws the lines below the weather: when the card loaded it, which services
+ * gave the data, and what is wrong with it. The license of Open-Meteo requires a
+ * link next to its data.
  */
 import { type TemplateResult, css, html, nothing } from "lit";
 
@@ -10,12 +11,17 @@ import { createTimeFormat } from "./time-format";
 import type { SourceId, Weather } from "./weather-loader";
 
 export const creditsStyles = css`
-  .credits,
-  .notice {
-    margin-top: 12px;
+  .notice,
+  .as-of,
+  .credits {
     font-size: 12px;
     line-height: 16px;
     color: var(--secondary-text-color);
+  }
+
+  .notice,
+  .as-of {
+    margin-top: 12px;
   }
 
   .credits a {
@@ -42,13 +48,11 @@ function renderCredits(sources: readonly SourceId[]): TemplateResult {
 }
 
 function writeNotice(
-  { loadedAt, failedSources }: Weather,
+  { failedSources }: Weather,
   loadFailure: string | null,
-  hass: HomeAssistant,
 ): string | null {
   if (loadFailure !== null) {
-    const time = createTimeFormat(hass).format(loadedAt);
-    return TEXT.outdated(loadFailure, time);
+    return TEXT.outdated(loadFailure);
   }
   if (failedSources.length === 0) {
     return null;
@@ -65,9 +69,11 @@ export function renderWeatherCredits(
   loadFailure: string | null,
   hass: HomeAssistant,
 ): TemplateResult {
-  const notice = writeNotice(weather, loadFailure, hass);
+  const notice = writeNotice(weather, loadFailure);
+  const time = createTimeFormat(hass).format(weather.loadedAt);
   return html`
     ${notice === null ? nothing : html`<div class="notice">${notice}</div>`}
+    <div class="as-of">${TEXT.asOf(time)}</div>
     ${renderCredits(weather.sources)}
   `;
 }

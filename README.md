@@ -16,7 +16,7 @@ The card with invented weather:
 - A summary for watering: the rain and melted snow of the last 7 days and the
   next 3, compared with a weekly target.
 - Free weather services that need no account and no key, with a choice between
-  them.
+  them. The card asks them once an hour, and shows the time of the last update.
 - Inches, or millimeters and centimeters, to match the units in Home Assistant.
 - A visual editor for every setting.
 
