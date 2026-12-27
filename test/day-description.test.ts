@@ -12,7 +12,10 @@ import { AmountFormat } from "../src/units";
 const LOCALE: FrontendLocale = { language: "en", number_format: "language" };
 const TODAY = "2026-12-25";
 
-function createDescriber(showsEquivalents: boolean): DayDescriber {
+function createDescriber(
+  showsEquivalents: boolean,
+  isLoading: boolean,
+): DayDescriber {
   return new DayDescriber(
     TODAY,
     LOCALE,
@@ -20,6 +23,7 @@ function createDescriber(showsEquivalents: boolean): DayDescriber {
     new AmountFormat("water", "metric", LOCALE),
     showsEquivalents,
     { observedUntil: "2 PM", forecastFrom: "5 PM" },
+    isLoading,
   );
 }
 
@@ -31,8 +35,12 @@ const DRY: Amounts = {
   snowIsMeasured: false,
 };
 
-function describeDay(day: Partial<DayPrecipitation>, showsEquivalents = true) {
-  const text = createDescriber(showsEquivalents).describe({
+function describeDay(
+  day: Partial<DayPrecipitation>,
+  showsEquivalents = true,
+  isLoading = false,
+) {
+  const text = createDescriber(showsEquivalents, isLoading).describe({
     date: "2026-12-18",
     observed: null,
     expected: null,
@@ -130,6 +138,27 @@ describe("DayDescriber", () => {
       "unknown until 5 PM, 3.0 mm forecast",
     );
     expect(describeDay({ hasGap: true }).rain).toBe("unknown");
+  });
+
+  it("says that it loads the amount of a gap", () => {
+    const observed = { ...DRY, rainMm: 2 };
+    const expected = { ...DRY, rainMm: 3 };
+    const describeRain = (day: Partial<DayPrecipitation>) =>
+      describeDay(day, true, true).rain;
+
+    expect(describeRain({ observed, expected, hasGap: true })).toBe(
+      "2.0 mm until 2 PM, loading…, 3.0 mm forecast",
+    );
+    expect(describeRain({ observed, hasGap: true })).toBe(
+      "2.0 mm until 2 PM, loading…",
+    );
+    expect(describeRain({ expected, hasGap: true })).toBe(
+      "loading…, 3.0 mm forecast",
+    );
+    expect(describeRain({ hasGap: true })).toBe("loading…");
+    expect(describeRain({ observed: { ...DRY, rainMm: null } })).toBe(
+      "unknown",
+    );
   });
 
   it("tells what the whole day would be as the other kind", () => {

@@ -129,6 +129,7 @@ export const EDITOR_TEXT = {
 /** Texts that the card shows. */
 export const TEXT = {
   loading: "Loading the weather…",
+  loadingNew: "Loading new weather…",
   notLoaded: (cause: string) =>
     `Could not load the weather: ${cause} The card tries again every 10 ` +
     "minutes.",
@@ -144,6 +145,8 @@ export const TEXT = {
   snow: "Snow",
   rain: "Rain",
   unknownLabel: "?",
+  /** A bar has no room for a word. */
+  loadingLabel: "…",
   estimatePrefix: "~",
   panelTitle: (name: string, unit: string) => `${name} (${unit})`,
   /** What each kind would be as the other one. */
@@ -164,6 +167,7 @@ export const TEXT = {
   today: (date: string) => `Today, ${date}`,
   unknown: "unknown",
   thenUnknown: "then unknown",
+  loadingAmount: "loading…",
   measured: (amount: string) => `${amount} (measured)`,
   estimated: (amount: string) => `${amount} (estimated)`,
   until: (amount: string, hour: string) => `${amount} until ${hour}`,
