@@ -29,6 +29,7 @@ export const OPTION = {
   daysAhead: "days_ahead",
   showSnow: "show_snow",
   showRain: "show_rain",
+  topChart: "top_chart",
   showEquivalents: "show_equivalents",
   showWatering: "show_watering",
   units: "units",
@@ -68,6 +69,7 @@ export const EDITOR_TEXT = {
     [OPTION.daysAhead]: "Days of forecast",
     [OPTION.showSnow]: "Show snow",
     [OPTION.showRain]: "Show rain",
+    [OPTION.topChart]: "On top",
     [OPTION.showEquivalents]: "Show snow as rain, and rain as snow",
     [OPTION.showWatering]: "Show the summary for watering",
     [OPTION.units]: "Units",
@@ -88,6 +90,9 @@ export const EDITOR_TEXT = {
       "The card uses the home location of Home Assistant until another one is " +
       "set here. To use the home location again, clear the latitude and " +
       "the longitude.",
+    [OPTION.topChart]:
+      "The text below the chart has the same order. Without a choice, rain is " +
+      "on top.",
     [OPTION.weeklyTargetUnit]:
       "Without a target, the card uses 1 inch or 25 millimeters.",
     sources_section:
@@ -110,6 +115,7 @@ export const EDITOR_TEXT = {
     inches: "Inches",
     metric: "Millimeters of rain and centimeters of snow",
   },
+  topCharts: { rain: "Rain", snow: "Snow" },
   targetUnits: { in: "Inches", mm: "Millimeters" },
   temperatureUnits: { F: "Fahrenheit", C: "Celsius" },
   waterSources: { auto: "Automatic", open_meteo: "Open-Meteo" },

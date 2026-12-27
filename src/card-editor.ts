@@ -10,6 +10,7 @@ import {
   SNOW_SOURCES,
   TARGET_UNITS,
   TEMPERATURE_UNITS,
+  TOP_CHARTS,
   UNITS_SETTINGS,
   WATER_SOURCES,
 } from "./config";
@@ -147,6 +148,7 @@ function createSourcesSection(): FormSection {
 }
 
 export function createConfigForm(): ConfigForm {
+  const showsBoth = [isOn(OPTION.showSnow), isOn(OPTION.showRain)];
   return {
     schema: [
       createSwitch(OPTION.showTitle),
@@ -160,12 +162,14 @@ export function createConfigForm(): ConfigForm {
       createLocationSection(),
       createDaysField(OPTION.daysBack, DAYS_BACK),
       createDaysField(OPTION.daysAhead, DAYS_AHEAD),
-      createSwitch(OPTION.showSnow),
       createSwitch(OPTION.showRain),
+      createSwitch(OPTION.showSnow),
       {
-        ...createSwitch(OPTION.showEquivalents),
-        visible: [isOn(OPTION.showSnow), isOn(OPTION.showRain)],
+        name: OPTION.topChart,
+        visible: showsBoth,
+        selector: createDropdown(TOP_CHARTS, EDITOR_TEXT.topCharts),
       },
+      { ...createSwitch(OPTION.showEquivalents), visible: showsBoth },
       createSwitch(OPTION.showWatering),
       {
         name: OPTION.units,
@@ -185,6 +189,7 @@ export function createConfigForm(): ConfigForm {
  */
 export function createStubConfig(): Readonly<Record<string, unknown>> {
   return {
+    [OPTION.topChart]: TOP_CHARTS[0],
     [OPTION.units]: "auto",
     [OPTION.forecastSource]: "auto",
     [OPTION.pastSource]: "auto",

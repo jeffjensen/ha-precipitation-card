@@ -10,6 +10,11 @@ export interface Coordinates {
   readonly longitude: number;
 }
 
+/** The first one is the default. */
+export const TOP_CHARTS = ["rain", "snow"] as const;
+
+export type TopChart = (typeof TOP_CHARTS)[number];
+
 /** The services for the forecast, and for the water of the past days. */
 export const WATER_SOURCES = ["auto", "open_meteo"] as const;
 export const SNOW_SOURCES = ["auto", "estimate"] as const;
@@ -37,6 +42,8 @@ export interface CardOptions {
   readonly daysAhead: number;
   readonly showSnow: boolean;
   readonly showRain: boolean;
+  /** Which kind comes first, in the chart and in the texts. */
+  readonly topChart: TopChart;
   /** Whether to show snow as rain, and rain as snow, when it shows both. */
   readonly showEquivalents: boolean;
   /** Whether to show the summary for watering. */
@@ -250,6 +257,11 @@ export function parseConfig(config: unknown): CardOptions {
     daysAhead: readDays(config, OPTION.daysAhead, DAYS_AHEAD),
     showSnow,
     showRain,
+    topChart: readChoice(
+      config[OPTION.topChart] ?? TOP_CHARTS[0],
+      OPTION.topChart,
+      TOP_CHARTS,
+    ),
     showEquivalents: readBoolean(config, OPTION.showEquivalents),
     showWatering,
     units: readChoice(

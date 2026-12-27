@@ -133,6 +133,7 @@ describe("The card on a dashboard", () => {
     "most days, inches": { unit: "in", options: MOST_DAYS },
     "most days, metric": { unit: "mm", options: MOST_DAYS },
     "right to left": { direction: "rtl" },
+    "snow on top": { options: { top_chart: "snow" } },
   };
 
   // At 440, every bar has room for its number, and at 550 also for a long one.
@@ -255,7 +256,7 @@ describe("The bars", () => {
     const pixelsPerInch = heightOf(bar) / 5.5;
 
     expect(findOne(card, ".plot.snow .largest").textContent).toBe("5.5");
-    const [snowAxis] = findAll(card, ".axis-labels");
+    const [, snowAxis] = findAll(card, ".axis-labels");
     for (const label of snowAxis?.children ?? []) {
       const inches = Number(label.textContent);
       const distance = zero - label.getBoundingClientRect().top;

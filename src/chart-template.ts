@@ -1,7 +1,7 @@
 /**
- * Draws the chart: one column for each day, with a panel for the snow above
- * one for the rain. Each column is a button, so that a mouse, a finger, and
- * the keyboard can all choose a day.
+ * Draws the chart: one column for each day, with a panel for the rain and one
+ * for the snow. Each column is a button, so that a mouse, a finger, and the
+ * keyboard can all choose a day.
  */
 import { type TemplateResult, css, html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";

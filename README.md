@@ -61,8 +61,9 @@ The visual editor has every option. In YAML, they have these names:
 | `location`           | `latitude` and `longitude`    | The home location | Shows the weather of another location.                                |
 | `days_back`          | 0 to 30                       | 10                | Sets the number of days before today.                                 |
 | `days_ahead`         | 0 to 14                       | 7                 | Sets the number of days of forecast after today.                      |
-| `show_snow`          | `true` or `false`             | `true`            | Shows snow. The card needs snow, rain, or both.                       |
-| `show_rain`          | `true` or `false`             | `true`            | Shows rain.                                                           |
+| `show_rain`          | `true` or `false`             | `true`            | Shows rain. The card needs rain, snow, or both.                       |
+| `show_snow`          | `true` or `false`             | `true`            | Shows snow.                                                           |
+| `top_chart`          | `rain` or `snow`              | `rain`            | Sets which chart is on top, and the order of the text below them.     |
 | `show_equivalents`   | `true` or `false`             | `true`            | Shows snow as rain, and rain as snow, when the card shows both.       |
 | `show_watering`      | `true` or `false`             | `true`            | Shows the summary for watering.                                       |
 | `units`              | `auto`, `inches`, or `metric` | `auto`            | Sets the units. With `auto`, they are the units of Home Assistant.    |

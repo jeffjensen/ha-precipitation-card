@@ -41,15 +41,15 @@ const DEFAULT_WEEKLY_TARGET_MM: Readonly<Record<Units, number>> = {
   metric: 25,
 };
 
-function panelKinds({ showSnow, showRain }: CardOptions): PanelKind[] {
-  const kinds: PanelKind[] = [];
-  if (showSnow) {
-    kinds.push("snow");
-  }
-  if (showRain) {
-    kinds.push("rain");
-  }
-  return kinds;
+/** Returns the kinds that the card shows, from the top down. */
+function panelKinds({
+  showSnow,
+  showRain,
+  topChart,
+}: CardOptions): PanelKind[] {
+  const order: PanelKind[] =
+    topChart === "rain" ? ["rain", "snow"] : ["snow", "rain"];
+  return order.filter((kind) => (kind === "snow" ? showSnow : showRain));
 }
 
 /**
