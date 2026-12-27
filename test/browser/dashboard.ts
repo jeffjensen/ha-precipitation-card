@@ -61,11 +61,15 @@ export const THEMES = {
 
 export type ThemeName = keyof typeof THEMES;
 
-/** The frame that Home Assistant draws around each card. */
+/** The frame that Home Assistant draws around each card, with its title. */
 class HaCard extends HTMLElement {
+  static readonly observedAttributes = ["header"];
+
+  readonly #root = this.attachShadow({ mode: "open" });
+
   constructor() {
     super();
-    this.attachShadow({ mode: "open" }).innerHTML = `
+    this.#root.innerHTML = `
       <style>
         :host {
           display: block;
@@ -75,9 +79,35 @@ class HaCard extends HTMLElement {
           color: var(--primary-text-color);
           background: var(--card-background-color);
         }
+        .card-header {
+          display: block;
+          margin-block: 0;
+          padding: 20px 16px 24px;
+          font-size: 24px;
+          font-weight: 400;
+          line-height: 1.2;
+          letter-spacing: -0.012em;
+        }
+        ::slotted(.card-content) {
+          padding: 16px;
+        }
+        .card-header + slot::slotted(.card-content) {
+          margin-top: -8px;
+          padding-top: 0;
+        }
       </style>
       <slot></slot>
     `;
+  }
+
+  attributeChangedCallback(_name: string, _old: unknown, title: string | null) {
+    this.#root.querySelector(".card-header")?.remove();
+    if (title) {
+      const header = document.createElement("h1");
+      header.className = "card-header";
+      header.textContent = title;
+      this.#root.querySelector("slot")?.before(header);
+    }
   }
 }
 

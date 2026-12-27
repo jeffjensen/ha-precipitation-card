@@ -175,11 +175,11 @@ describe("The weather of the card", () => {
       }),
     );
     const card = await showCard();
-    expect(textOf(card, ".content")).toBe(TEXT.loading);
+    expect(textOf(card, ".card-content")).toBe(TEXT.loading);
 
     fail(new RequestError("No answer", null));
     await settle(card);
-    expect(textOf(card, ".content")).toBe(
+    expect(textOf(card, ".card-content")).toBe(
       "Could not load the weather: Open-Meteo did not answer. The internet " +
         "connection or the service can be down. The card tries again every " +
         "10 minutes.",

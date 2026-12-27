@@ -2,7 +2,7 @@
  * The card's options: reads what the user wrote in the dashboard, fills in the
  * defaults, and explains a wrong value.
  */
-import { OPTION, TEXT } from "./constants";
+import { DEFAULT_TITLE, OPTION, TEXT } from "./constants";
 import { MM_PER_INCH, type UnitsSetting } from "./units";
 
 export interface Coordinates {
@@ -27,6 +27,8 @@ export interface SourceChoices {
 
 /** The options, checked and complete. */
 export interface CardOptions {
+  /** `null` for a card without a title. */
+  readonly title: string | null;
   /** `null` for the home location of Home Assistant. */
   readonly location: Coordinates | null;
   readonly daysBack: number;
@@ -98,6 +100,21 @@ function isNumberWithin(value: unknown, limit: number): value is number {
 
 function toCelsius(fahrenheit: number): number {
   return ((fahrenheit - 32) * 5) / 9;
+}
+
+/**
+ * An empty title is another way to have none, as for the other cards. In YAML,
+ * a title with nothing after it is `null`.
+ */
+function readTitle(raw: RawOptions): string | null {
+  const { [OPTION.title]: title = DEFAULT_TITLE } = raw;
+  if (title === null) {
+    return null;
+  }
+  if (typeof title !== "string") {
+    throw new Error(TEXT.notText(OPTION.title));
+  }
+  return title.trim() === "" ? null : title;
 }
 
 /** An empty location is what the editor leaves when the user clears it. */
@@ -221,8 +238,10 @@ export function parseConfig(config: unknown): CardOptions {
     throw new Error(TEXT.nothingToShow);
   }
   const showWatering = readBoolean(config, OPTION.showWatering);
+  const showTitle = readBoolean(config, OPTION.showTitle);
 
   return {
+    title: showTitle ? readTitle(config) : null,
     location: readLocation(config, OPTION.location),
     daysBack: readDays(config, OPTION.daysBack, DAYS_BACK),
     daysAhead: readDays(config, OPTION.daysAhead, DAYS_AHEAD),

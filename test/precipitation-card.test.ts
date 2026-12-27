@@ -126,7 +126,7 @@ describe("PrecipitationCard without weather", () => {
     document.body.append(card);
     await card.updateComplete;
 
-    expect(textsOf(card, "ha-card .content")).toEqual([TEXT.loading]);
+    expect(textsOf(card, "ha-card .card-content")).toEqual([TEXT.loading]);
     expect(findAll(card, ".day")).toHaveLength(0);
   });
 
@@ -151,13 +151,39 @@ describe("PrecipitationCard editor", () => {
   });
 });
 
+describe("PrecipitationCard title", () => {
+  /** Home Assistant's frame of a card draws the title from this. */
+  const titleOf = (card: PrecipitationCard) =>
+    findAll(card, "ha-card").at(0)?.getAttribute("header");
+
+  it("names the card, also before it has the weather", async () => {
+    const card = new PrecipitationCard();
+    card.setConfig(CONFIG);
+    document.body.append(card);
+    await card.updateComplete;
+
+    expect(titleOf(card)).toBe("Precipitation");
+  });
+
+  it("shows the text of the user, until the user hides it", async () => {
+    const card = await showCard({ options: { title: "Snow at the airport" } });
+    expect(titleOf(card)).toBe("Snow at the airport");
+
+    const options = { show_title: false };
+    card.setConfig({ ...CONFIG, ...options });
+    await card.updateComplete;
+    expect(titleOf(card)).toBeNull();
+  });
+});
+
 describe("PrecipitationCard size", () => {
   it.each([
-    ["everything", {}, 11],
-    ["no snow", { show_snow: false }, 8],
-    ["no rain", { show_rain: false }, 8],
-    ["no summary", { show_watering: false }, 9],
-    ["only rain", { show_snow: false, show_watering: false }, 6],
+    ["everything", {}, 12],
+    ["no title", { show_title: false }, 11],
+    ["no snow", { show_snow: false }, 9],
+    ["no rain", { show_rain: false }, 9],
+    ["no summary", { show_watering: false }, 10],
+    ["only rain", { show_snow: false, show_watering: false }, 7],
   ])("tells the dashboard the height for %s", (_name, options, rows) => {
     const card = new PrecipitationCard();
     card.setConfig({ ...CONFIG, ...options });
@@ -168,7 +194,7 @@ describe("PrecipitationCard size", () => {
   it("has a size before the dashboard configures it", () => {
     const card = new PrecipitationCard();
 
-    expect(card.getCardSize()).toBe(11);
+    expect(card.getCardSize()).toBe(12);
     expect(card.getGridOptions()).toEqual({ columns: 12, min_columns: 6 });
   });
 });

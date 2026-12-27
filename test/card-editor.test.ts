@@ -57,7 +57,7 @@ describe("createConfigForm", () => {
       value === undefined ? [] : [[name, value]],
     );
 
-    expect(defaults).toHaveLength(6);
+    expect(defaults).toHaveLength(8);
     expect(
       parseConfig({ type: TYPE, ...Object.fromEntries(defaults) }),
     ).toEqual(parseConfig({ type: TYPE }));
@@ -98,6 +98,7 @@ describe("createConfigForm", () => {
     const switches = fields.filter(({ selector }) => "boolean" in selector);
 
     expect(switches.map((field) => form.computeLabel(field))).toEqual([
+      "Show the title",
       "Show snow",
       "Show rain",
       "Show snow as rain, and rain as snow",
@@ -165,6 +166,15 @@ describe("createConfigForm", () => {
     expect(() => read(max, "F")).not.toThrow();
     expect(() => read(max + 1, "F")).toThrow("coldest_rain");
     expect(() => read(min - 1, "C")).toThrow("coldest_rain");
+  });
+
+  it("asks for a title only while the card shows one", () => {
+    const { selector, visible } = findField(OPTION.title);
+
+    expect(selector).toEqual({ text: {} });
+    expect(visible).toEqual([
+      { field: OPTION.showTitle, operator: "not_eq", value: false },
+    ]);
   });
 
   it("accepts a small target, but not 0", () => {

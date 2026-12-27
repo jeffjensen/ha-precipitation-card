@@ -8,6 +8,9 @@ export const CARD_TAG = "ha-precipitation-card";
 /** The name that the dashboard's card picker shows. */
 export const CARD_NAME = "Precipitation history and forecast";
 
+/** The title of a card for which the user chose none. */
+export const DEFAULT_TITLE = "Precipitation";
+
 /** The description that the dashboard's card picker shows. */
 export const CARD_DESCRIPTION =
   "Snow and rain for each of the past days, and the forecast for each.";
@@ -18,6 +21,8 @@ export const DOCUMENTATION_URL =
 
 /** The names of the card's options in the dashboard configuration. */
 export const OPTION = {
+  title: "title",
+  showTitle: "show_title",
   location: "location",
   daysBack: "days_back",
   daysAhead: "days_ahead",
@@ -53,6 +58,8 @@ export const SERVICES = {
 /** Texts that the card's editor shows. */
 export const EDITOR_TEXT = {
   labels: {
+    [OPTION.showTitle]: "Show the title",
+    [OPTION.title]: "Title",
     location_section: "Location",
     [OPTION.location]: "Location",
     [OPTION.daysBack]: "Days before today",
@@ -173,6 +180,7 @@ export const TEXT = {
   invalidConfig: "The card configuration must be a set of options.",
   notWholeNumber: (option: string, max: number) =>
     `${option} must be a whole number from 0 to ${String(max)}.`,
+  notText: (option: string) => `${option} must be a text.`,
   notBoolean: (option: string) => `${option} must be true or false.`,
   notOneOf: (option: string, values: readonly string[]) =>
     `${option} must be one of: ${values.join(", ")}.`,

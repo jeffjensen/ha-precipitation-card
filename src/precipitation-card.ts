@@ -17,7 +17,7 @@ import { type CardView, createCardView } from "./card-view";
 import type { PanelKind } from "./chart-model";
 import { chartStyles, renderChart } from "./chart-template";
 import { type CardOptions, parseConfig } from "./config";
-import { TEXT } from "./constants";
+import { DEFAULT_TITLE, TEXT } from "./constants";
 import { creditsStyles, renderWeatherCredits } from "./credits-template";
 import type {
   CardConfig,
@@ -31,6 +31,7 @@ import type { WeatherFeeds } from "./weather-feed";
 import type { Weather } from "./weather-loader";
 
 /** The heights in a masonry view, in rows of about 50 pixels. */
+const ROWS_OF_TITLE = 1;
 const ROWS_OF_DETAILS = 2;
 const ROWS_OF_CREDITS = 1;
 const ROWS_OF_SNOW = 3;
@@ -77,10 +78,6 @@ export class PrecipitationCard extends LitElement {
     chartStyles,
     creditsStyles,
     css`
-      .content {
-        padding: 16px;
-      }
-
       .readouts,
       .watering {
         margin-top: 12px;
@@ -231,15 +228,17 @@ export class PrecipitationCard extends LitElement {
 
   getCardSize(): number {
     const {
+      title = DEFAULT_TITLE,
       showSnow = true,
       showRain = true,
       showWatering = true,
     } = this.options ?? {};
+    const titleRows = title === null ? 0 : ROWS_OF_TITLE;
     const snowRows = showSnow ? ROWS_OF_SNOW : 0;
     const rainRows = showRain ? ROWS_OF_RAIN : 0;
     const wateringRows = showWatering ? ROWS_OF_WATERING : 0;
     const ownRows = ROWS_OF_DETAILS + ROWS_OF_CREDITS;
-    return ownRows + snowRows + rainRows + wateringRows;
+    return titleRows + ownRows + snowRows + rainRows + wateringRows;
   }
 
   getGridOptions(): GridOptions {
@@ -278,10 +277,11 @@ export class PrecipitationCard extends LitElement {
     this.#forgetHiddenDay();
   }
 
+  /** Home Assistant places the title and the `card-content` on each card. */
   override render(): TemplateResult {
     return html`
-      <ha-card>
-        <div class="content">
+      <ha-card header=${this.options?.title ?? nothing}>
+        <div class="card-content">
           ${this.#view ? this.#renderView(this.#view) : this.#writeStatus()}
           ${this.#renderCredits()}
         </div>
