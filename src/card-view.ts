@@ -71,12 +71,14 @@ function writeDayOfMonth(
  * Creates the view.
  *
  * @param now the present, which decides what is over
+ * @param isLoading whether newer readings are on their way
  */
 export function createCardView(
   readings: Readings,
   options: CardOptions,
   hass: HomeAssistant,
   now: Date,
+  isLoading: boolean,
 ): CardView {
   const { locale } = hass;
   const { timeZone } = readings;
@@ -115,6 +117,7 @@ export function createCardView(
       observedUntil: writeHour(readings.observedUntil, timeZone, hass),
       forecastFrom: writeHour(forecastFrom, timeZone, hass),
     },
+    isLoading,
   );
   const weekdays = new Intl.DateTimeFormat(locale.language, {
     weekday: "narrow",
@@ -124,6 +127,7 @@ export function createCardView(
     sumWater(allDays, today),
     options.weeklyTargetMm ?? DEFAULT_WEEKLY_TARGET_MM[units],
     waterFormat,
+    isLoading && allDays.some(({ hasGap }) => hasGap),
   );
 
   return {
@@ -141,7 +145,7 @@ export function createCardView(
       const format = isSnow ? snowFormat : waterFormat;
       const otherFormat = isSnow ? waterFormat : snowFormat;
       const equivalentFormat = showsEquivalents ? otherFormat : null;
-      return createPanel(kind, days, format, equivalentFormat);
+      return createPanel(kind, days, format, equivalentFormat, isLoading);
     }),
     watering: options.showWatering ? watering : null,
   };

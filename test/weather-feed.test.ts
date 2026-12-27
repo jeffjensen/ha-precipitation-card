@@ -38,10 +38,21 @@ function newWeather(changes: Partial<Weather> = {}): Weather {
 
 /** Follows a feed until the test ends or stops it. */
 function follow(feed: WeatherFeed) {
-  const listener = vi.fn();
-  const stop = feed.subscribe(listener);
+  const stop = feed.subscribe(() => undefined);
   stops.push(stop);
-  return { listener, stop };
+  return { stop };
+}
+
+/** Follows a feed, and collects what it says at each of its calls. */
+function recordSteps(feed: WeatherFeed) {
+  const steps: Pick<WeatherFeed, "isLoading" | "weather" | "hasFailed">[] = [];
+  stops.push(
+    feed.subscribe(() => {
+      const { isLoading, weather, hasFailed } = feed;
+      steps.push({ isLoading, weather, hasFailed });
+    }),
+  );
+  return steps;
 }
 
 function setVisibility(state: DocumentVisibilityState): void {
@@ -125,9 +136,9 @@ describe("WeatherFeed", () => {
     expect(load).not.toHaveBeenCalled();
     expect(feed.weather).toBeNull();
 
-    const { listener } = follow(feed);
+    follow(feed);
     await passMinutes(0);
-    expect(listener).toHaveBeenCalledOnce();
+    expect(load).toHaveBeenCalledOnce();
     expect(feed.weather).toEqual(newWeather());
   });
 
@@ -139,16 +150,30 @@ describe("WeatherFeed", () => {
       yield await Promise.resolve(second);
     });
     const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
-    const seen: (Weather | null)[] = [];
-    stops.push(
-      feed.subscribe(() => {
-        seen.push(feed.weather);
-      }),
-    );
+    const seen = recordSteps(feed);
 
     await passMinutes(0);
 
-    expect(seen).toEqual([first, second]);
+    expect(seen).toEqual([
+      { isLoading: true, weather: null, hasFailed: false },
+      { isLoading: true, weather: first, hasFailed: false },
+      { isLoading: true, weather: second, hasFailed: false },
+      { isLoading: false, weather: second, hasFailed: false },
+    ]);
+  });
+
+  it("does not claim to load after a failure", async () => {
+    load.mockImplementation(() => {
+      throw new Error("No answer");
+    });
+    const seen = recordSteps(createFeeds().feedFor(PLACE, AUTOMATIC));
+
+    await passMinutes(0);
+
+    expect(seen).toEqual([
+      { isLoading: true, weather: null, hasFailed: false },
+      { isLoading: false, weather: null, hasFailed: true },
+    ]);
   });
 
   it("asks again when the last hour is observed, until no card is left", async () => {
@@ -211,7 +236,7 @@ describe("WeatherFeed", () => {
 
   it("keeps the old weather when it cannot load, and tries again", async () => {
     const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
-    const { listener } = follow(feed);
+    follow(feed);
     await passMinutes(0);
     const old = feed.weather;
     load.mockImplementationOnce(() => {
@@ -224,7 +249,6 @@ describe("WeatherFeed", () => {
       "the card could not read the answer of Open-Meteo.",
     );
     expect(feed.weather).toBe(old);
-    expect(listener).toHaveBeenCalledTimes(2);
 
     await passMinutes(9);
     expect(load).toHaveBeenCalledTimes(2);

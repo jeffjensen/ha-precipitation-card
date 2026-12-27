@@ -16,7 +16,10 @@ export interface Bar {
   /** The heights, in percent of the panel. */
   readonly observedPercent: number;
   readonly expectedPercent: number;
-  /** The total, `?` when a part of it is unknown, or empty on a dry day. */
+  /**
+   * The total, `?` when a part of it is unknown, `…` when that part is on its
+   * way, or empty on a dry day.
+   */
   readonly label: string;
   /** The total as the other kind, or empty when there is none to show. */
   readonly equivalentLabel: string;
@@ -40,6 +43,7 @@ interface DayAmount {
   readonly observed: number;
   readonly expected: number;
   readonly isUnknown: boolean;
+  readonly hasGap: boolean;
   readonly isEstimated: boolean;
   /** The total as the other kind, or `null` when it is unknown. */
   readonly equivalent: number | null;
@@ -62,6 +66,7 @@ function readDay(kind: PanelKind, day: DayPrecipitation): DayAmount {
     observed: observedAmount ?? 0,
     expected: expectedAmount ?? 0,
     isUnknown,
+    hasGap,
     isEstimated: isEstimate && observedAmount !== 0,
     equivalent: kind === "snow" ? snowAsRainMm(day) : rainAsSnowCm(day),
   };
@@ -71,9 +76,14 @@ function totalOf({ observed, expected }: DayAmount): number {
   return observed + expected;
 }
 
-function labelOf(day: DayAmount, format: AmountFormat): string {
+function labelOf(
+  day: DayAmount,
+  format: AmountFormat,
+  isLoading: boolean,
+): string {
   if (day.isUnknown) {
-    return TEXT.unknownLabel;
+    const isOnItsWay = isLoading && day.hasGap;
+    return isOnItsWay ? TEXT.loadingLabel : TEXT.unknownLabel;
   }
   const total = totalOf(day);
   if (total === 0) {
@@ -95,12 +105,14 @@ function equivalentLabelOf(
  *
  * @param equivalentFormat writes what each bar would be as the other kind, or
  *   `null` to leave that out
+ * @param isLoading whether new weather is on its way, which fills the gaps
  */
 export function createPanel(
   kind: PanelKind,
   days: readonly DayPrecipitation[],
   format: AmountFormat,
   equivalentFormat: AmountFormat | null,
+  isLoading = false,
 ): Panel {
   const amounts = days.map((day) => readDay(kind, day));
   const totals = amounts.map(totalOf);
@@ -120,7 +132,7 @@ export function createPanel(
     bars: amounts.map((amount, index) => ({
       observedPercent: percentOf(amount.observed),
       expectedPercent: percentOf(amount.expected),
-      label: labelOf(amount, format),
+      label: labelOf(amount, format, isLoading),
       equivalentLabel: equivalentLabelOf(amount, equivalentFormat),
       isUnknown: amount.isUnknown,
       isLargest: index === largestIndex,

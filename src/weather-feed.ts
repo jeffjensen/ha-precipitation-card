@@ -66,6 +66,11 @@ export class WeatherFeed {
     return this.#weather;
   }
 
+  /** Whether new weather is on its way. */
+  get isLoading(): boolean {
+    return this.#isLoading;
+  }
+
   /** Whether the last attempt to load the weather failed. */
   get hasFailed(): boolean {
     return this.#failure !== null;
@@ -136,6 +141,7 @@ export class WeatherFeed {
   async #refresh(): Promise<void> {
     this.#isLoading = true;
     this.#lastAttemptMs = Date.now();
+    this.#notify();
     try {
       const updates = this.#loader.load(
         this.#place,
@@ -154,9 +160,9 @@ export class WeatherFeed {
     } catch (error) {
       console.warn(`${CARD_TAG}: Could not load the weather.`, error);
       this.#failure = describeLoadFailure(error);
-      this.#notify();
     } finally {
       this.#isLoading = false;
+      this.#notify();
       this.#wait(this.#dueInMs());
     }
   }

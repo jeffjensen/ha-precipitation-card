@@ -75,6 +75,7 @@ export class PrecipitationCard extends LitElement {
   static override properties = {
     hass: { attribute: false },
     weather: { attribute: false },
+    isLoading: { state: true },
     loadFailure: { state: true },
     options: { state: true },
     selectedDate: { state: true },
@@ -216,6 +217,9 @@ export class PrecipitationCard extends LitElement {
   /** The weather of the place, or `null` before the first answer. */
   declare weather: Weather | null;
 
+  /** Whether newer weather is on its way. */
+  declare protected isLoading: boolean;
+
   /** Why the card could not load newer weather, or `null`. */
   declare protected loadFailure: string | null;
 
@@ -228,12 +232,14 @@ export class PrecipitationCard extends LitElement {
 
   readonly #controller = new WeatherController(this, (feed) => {
     this.weather = feed.weather;
+    this.isLoading = feed.isLoading;
     this.loadFailure = feed.failure;
   });
 
   constructor() {
     super();
     this.weather = null;
+    this.isLoading = false;
     this.loadFailure = null;
     this.selectedDate = null;
   }
@@ -290,9 +296,8 @@ export class PrecipitationCard extends LitElement {
     if (changed.has("hass") || changed.has("options")) {
       this.#followPlace();
     }
-    const hasNewContent = ["hass", "weather", "options"].some((name) =>
-      changed.has(name),
-    );
+    const content = ["hass", "weather", "isLoading", "options"];
+    const hasNewContent = content.some((name) => changed.has(name));
     if (hasNewContent || this.#isViewOutdated()) {
       this.#view = this.#createView();
     }
@@ -318,8 +323,8 @@ export class PrecipitationCard extends LitElement {
    */
   #renderPlace() {
     const { hass, options, weather, loadFailure } = this;
-    const isLoading = weather === null && loadFailure === null;
-    if (!hass || !options?.showLocation || isLoading) {
+    const hasNoAnswer = weather === null && loadFailure === null;
+    if (!hass || !options?.showLocation || hasNoAnswer) {
       return nothing;
     }
     const place = describePlace(weather?.town ?? null, options.location, hass);
@@ -365,12 +370,12 @@ export class PrecipitationCard extends LitElement {
   }
 
   #createView(): CardView | null {
-    const { hass, weather, options } = this;
+    const { hass, weather, options, isLoading } = this;
     if (!hass || !weather || !options) {
       return null;
     }
     const { readings } = weather;
-    return createCardView(readings, options, hass, new Date());
+    return createCardView(readings, options, hass, new Date(), isLoading);
   }
 
   readonly #selectDay = (date: CalendarDate | null): void => {

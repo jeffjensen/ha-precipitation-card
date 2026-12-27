@@ -129,6 +129,16 @@ describe("createPanel", () => {
     expect(rain.hasEstimates).toBe(false);
   });
 
+  it("labels a gap with an ellipsis while new weather is on its way", () => {
+    const days = [day({ rainMm: 2 }, null, true), day({ rainMm: null })];
+
+    const { bars } = createPanel("rain", days, WATER, null, true);
+
+    // The new weather does not tell more about an amount that nobody reported.
+    expect(bars.map(({ label }) => label)).toEqual(["…", "?"]);
+    expect(bars.every(({ isUnknown }) => isUnknown)).toBe(true);
+  });
+
   it("draws what is known around a gap", () => {
     const today = day({ rainMm: 2 }, { rainMm: 5 }, true);
 

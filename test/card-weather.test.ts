@@ -254,6 +254,61 @@ describe("The weather of the card", () => {
     expect(places.filter((place) => place.latitude === 46.53)).toHaveLength(1);
   });
 
+  it("says that it is loading while the stored weather is old", async () => {
+    loadModel.mockResolvedValue({
+      timeZone: "America/Detroit",
+      hours: SAMPLE_READINGS.forecastHours,
+    });
+    const options = { past_source: "open_meteo", weekly_target: 9 };
+    const first = await showCard({ ...options, weekly_target_unit: "in" });
+    first.remove();
+    PrecipitationCard.feeds = createFeeds();
+    vi.setSystemTime(new Date("2026-12-26T14:00:00Z"));
+    let fail: (error: Error) => void = () => undefined;
+    loadModel.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+
+    const card = await showCard({ ...options, weekly_target_unit: "in" });
+
+    // The observations end at 13:00 of the day before, and it is 9:00.
+    expect(textOf(card, ".day.today .value")).toBe("…");
+    expect(textOf(card, ".readout .rain")).toMatch(/^Rain loading…, /);
+    expect(textOf(card, ".verdict")).toBe("Loading new weather…");
+
+    fail(new RequestError("No answer", null));
+    await settle(card);
+    expect(textOf(card, ".day.today .value")).toBe("?");
+    expect(textOf(card, ".readout .rain")).toMatch(/^Rain unknown until 7 AM/);
+    expect(textOf(card, ".verdict")).toMatch(/^Cannot compare /);
+  });
+
+  it("does not say so during the usual update", async () => {
+    // No service reported the first hour of yesterday.
+    const missing = new Date("2026-12-24T00:00:00Z").getTime();
+    loadModel.mockResolvedValue({
+      timeZone: "Europe/London",
+      hours: SAMPLE_READINGS.forecastHours.map((hour) =>
+        hour.start.getTime() === missing ? { ...hour, waterMm: null } : hour,
+      ),
+    });
+    const card = await showCard({
+      weekly_target: 9,
+      weekly_target_unit: "in",
+    });
+    const text = textOf(card, ".card-content");
+    expect(textOf(card, ".verdict")).toMatch(/^Cannot compare /);
+    loadModel.mockReturnValue(new Promise(() => undefined));
+
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    await card.updateComplete;
+
+    expect(loadModel).toHaveBeenCalledTimes(2);
+    expect(textOf(card, ".card-content")).toBe(text);
+  });
+
   it("is there at once after a reload of the page", async () => {
     const first = await showCard();
     first.remove();

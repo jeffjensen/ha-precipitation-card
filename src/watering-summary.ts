@@ -25,6 +25,7 @@ function writeVerdict(
   comparison: TargetComparison,
   unknownDays: number,
   format: AmountFormat,
+  isLoading: boolean,
 ): string {
   switch (comparison.result) {
     case "reached":
@@ -34,7 +35,7 @@ function writeVerdict(
     case "short":
       return TEXT.targetShort(format.withUnit(comparison.missingMm));
     case "unknown":
-      return TEXT.targetUnknown(unknownDays);
+      return isLoading ? TEXT.loadingNew : TEXT.targetUnknown(unknownDays);
   }
 }
 
@@ -47,11 +48,13 @@ function writeSum({ waterMm, unknownDays }: WaterSum, format: AmountFormat) {
  * Writes the summary.
  *
  * @param format writes amounts of water
+ * @param isLoading whether the unknown water is on its way
  */
 export function summarizeWatering(
   watering: Watering,
   targetMm: number,
   format: AmountFormat,
+  isLoading = false,
 ): WateringSummary {
   const { past, expected, unknownDays } = watering;
   // The verdict must agree with the rounded numbers below it.
@@ -66,7 +69,7 @@ export function summarizeWatering(
     comparedTargetMm,
   );
   return {
-    verdict: writeVerdict(comparison, unknownDays, format),
+    verdict: writeVerdict(comparison, unknownDays, format, isLoading),
     facts: [
       { name: TEXT.lastDays, value: writeSum(past, format) },
       { name: TEXT.nextDays, value: writeSum(expected, format) },

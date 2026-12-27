@@ -36,7 +36,9 @@ export class DayDescriber {
   readonly #waterFormat: AmountFormat;
   readonly #showsEquivalents: boolean;
   readonly #hours: DividingHours;
+  readonly #isLoading: boolean;
 
+  /** @param isLoading whether new weather is on its way, which fills the gaps */
   constructor(
     today: CalendarDate,
     locale: FrontendLocale,
@@ -44,6 +46,7 @@ export class DayDescriber {
     waterFormat: AmountFormat,
     showsEquivalents: boolean,
     hours: DividingHours,
+    isLoading: boolean,
   ) {
     this.#today = today;
     this.#dates = new Intl.DateTimeFormat(locale.language, {
@@ -57,6 +60,7 @@ export class DayDescriber {
     this.#waterFormat = waterFormat;
     this.#showsEquivalents = showsEquivalents;
     this.#hours = hours;
+    this.#isLoading = isLoading;
   }
 
   describe(day: DayPrecipitation): DayDescription {
@@ -124,7 +128,9 @@ export class DayDescriber {
       const fell = label(write(observed), observed);
       parts.push(isOver ? fell : TEXT.until(fell, observedUntil));
     }
-    if (hasGap && expected) {
+    if (hasGap && this.#isLoading) {
+      parts.push(TEXT.loadingAmount);
+    } else if (hasGap && expected) {
       parts.push(TEXT.until(TEXT.unknown, forecastFrom));
     } else if (hasGap) {
       parts.push(observed ? TEXT.thenUnknown : TEXT.unknown);
