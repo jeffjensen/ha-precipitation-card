@@ -25,6 +25,7 @@ describe("parseConfig", () => {
       weeklyTargetMm: null,
       sources: { forecast: "auto", past: "auto", snow: "auto" },
       coldestRainC: -5,
+      intervals: { refreshHours: 1, retryMinutes: 10 },
     });
   });
 
@@ -50,6 +51,8 @@ describe("parseConfig", () => {
       snow_source: "estimate",
       coldest_rain: -8,
       coldest_rain_unit: "C",
+      refresh_hours: 6,
+      retry_minutes: 30,
     });
 
     expect(config).toEqual({
@@ -67,6 +70,7 @@ describe("parseConfig", () => {
       weeklyTargetMm: 30,
       sources: { forecast: "open_meteo", past: "open_meteo", snow: "estimate" },
       coldestRainC: -8,
+      intervals: { refreshHours: 6, retryMinutes: 30 },
     });
   });
 
@@ -179,6 +183,26 @@ describe("parseConfig", () => {
     [{ days_back: "10" }, "days_back must be a whole number from 0 to 30."],
     [{ days_ahead: 1.5 }, "days_ahead must be a whole number from 0 to 14."],
     [{ days_ahead: 15 }, "days_ahead must be a whole number from 0 to 14."],
+    [
+      { refresh_hours: 0 },
+      "refresh_hours must be a whole number from 1 to 24.",
+    ],
+    [
+      { refresh_hours: 0.5 },
+      "refresh_hours must be a whole number from 1 to 24.",
+    ],
+    [
+      { refresh_hours: 25 },
+      "refresh_hours must be a whole number from 1 to 24.",
+    ],
+    [
+      { retry_minutes: 4 },
+      "retry_minutes must be a whole number from 5 to 60.",
+    ],
+    [
+      { retry_minutes: "10" },
+      "retry_minutes must be a whole number from 5 to 60.",
+    ],
     [{ show_snow: "yes" }, "show_snow must be true or false."],
     [{ show_rain: 1 }, "show_rain must be true or false."],
     [{ show_equivalents: 0 }, "show_equivalents must be true or false."],

@@ -30,6 +30,13 @@ export interface SourceChoices {
   readonly snow: SnowSource;
 }
 
+/** How long the card waits before it asks the services again. */
+export interface LoadIntervals {
+  readonly refreshHours: number;
+  /** The first wait after a service failed. */
+  readonly retryMinutes: number;
+}
+
 /** The options, checked and complete. */
 export interface CardOptions {
   /** `null` for a card without a title. */
@@ -60,17 +67,31 @@ export interface CardOptions {
    * the water of the day would make.
    */
   readonly coldestRainC: number;
+  readonly intervals: LoadIntervals;
 }
 
-/** A number of days that the user can choose, from 0. */
-export interface DaysLimit {
+/** The whole numbers that the user can choose for an option. */
+export interface WholeNumberLimits {
   readonly default: number;
+  readonly min: number;
   readonly max: number;
 }
 
-export const DAYS_BACK: DaysLimit = { default: 10, max: 30 };
+export const DAYS_BACK: WholeNumberLimits = { default: 10, min: 0, max: 30 };
 /** No weather service has a complete forecast for the 15th day everywhere. */
-export const DAYS_AHEAD: DaysLimit = { default: 7, max: 14 };
+export const DAYS_AHEAD: WholeNumberLimits = { default: 7, min: 0, max: 14 };
+
+/** The services know only once an hour what fell. */
+export const REFRESH_HOURS: WholeNumberLimits = { default: 1, min: 1, max: 24 };
+/**
+ * An attempt can take more than a minute. With a shorter wait, the card would
+ * ask a service that is down almost without a pause.
+ */
+export const RETRY_MINUTES: WholeNumberLimits = {
+  default: 10,
+  min: 5,
+  max: 60,
+};
 
 export const UNITS_SETTINGS = ["auto", "inches", "metric"] as const;
 export const TARGET_UNITS = ["in", "mm"] as const;
@@ -144,16 +165,20 @@ function readLocation(raw: RawOptions, option: string): Coordinates | null {
   throw new Error(TEXT.notLocation(option));
 }
 
-function readDays(raw: RawOptions, option: string, limit: DaysLimit): number {
-  const { max } = limit;
-  const value = raw[option] ?? limit.default;
+function readWholeNumber(
+  raw: RawOptions,
+  option: string,
+  limits: WholeNumberLimits,
+): number {
+  const { min, max } = limits;
+  const value = raw[option] ?? limits.default;
   if (
     typeof value !== "number" ||
     !Number.isInteger(value) ||
-    value < 0 ||
+    value < min ||
     value > max
   ) {
-    throw new Error(TEXT.notWholeNumber(option, max));
+    throw new Error(TEXT.notWholeNumber(option, min, max));
   }
   return value;
 }
@@ -230,6 +255,14 @@ function readSources(raw: RawOptions): SourceChoices {
   };
 }
 
+function readIntervals(raw: RawOptions): LoadIntervals {
+  const { refreshHours, retryMinutes } = OPTION;
+  return {
+    refreshHours: readWholeNumber(raw, refreshHours, REFRESH_HOURS),
+    retryMinutes: readWholeNumber(raw, retryMinutes, RETRY_MINUTES),
+  };
+}
+
 /**
  * Checks the configuration from the dashboard, which can be anything that the
  * user wrote.
@@ -253,8 +286,8 @@ export function parseConfig(config: unknown): CardOptions {
     title: showTitle ? readTitle(config) : null,
     showLocation: readBoolean(config, OPTION.showLocation),
     location: readLocation(config, OPTION.location),
-    daysBack: readDays(config, OPTION.daysBack, DAYS_BACK),
-    daysAhead: readDays(config, OPTION.daysAhead, DAYS_AHEAD),
+    daysBack: readWholeNumber(config, OPTION.daysBack, DAYS_BACK),
+    daysAhead: readWholeNumber(config, OPTION.daysAhead, DAYS_AHEAD),
     showSnow,
     showRain,
     topChart: readChoice(
@@ -272,5 +305,6 @@ export function parseConfig(config: unknown): CardOptions {
     weeklyTargetMm: showWatering ? readWeeklyTargetMm(config) : null,
     sources: readSources(config),
     coldestRainC: readColdestRainC(config),
+    intervals: readIntervals(config),
   };
 }

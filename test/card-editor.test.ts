@@ -57,26 +57,29 @@ describe("createConfigForm", () => {
       value === undefined ? [] : [[name, value]],
     );
 
-    expect(defaults).toHaveLength(9);
+    expect(defaults).toHaveLength(11);
     expect(
       parseConfig({ type: TYPE, ...Object.fromEntries(defaults) }),
     ).toEqual(parseConfig({ type: TYPE }));
   });
 
-  it.each([OPTION.daysBack, OPTION.daysAhead])(
-    "offers for %s only what the card accepts",
-    (name) => {
-      const { selector } = findField(name);
-      if (!("number" in selector)) {
-        throw new Error("Expected a number field");
-      }
-      const { min = 0, max = 0 } = selector.number;
+  it.each([
+    OPTION.daysBack,
+    OPTION.daysAhead,
+    OPTION.refreshHours,
+    OPTION.retryMinutes,
+  ])("offers for %s only what the card accepts", (name) => {
+    const { selector } = findField(name);
+    if (!("number" in selector)) {
+      throw new Error("Expected a number field");
+    }
+    const { min = 0, max = 0 } = selector.number;
 
-      expect(() => parseConfig({ [name]: min })).not.toThrow();
-      expect(() => parseConfig({ [name]: max })).not.toThrow();
-      expect(() => parseConfig({ [name]: max + 1 })).toThrow(name);
-    },
-  );
+    expect(() => parseConfig({ [name]: min })).not.toThrow();
+    expect(() => parseConfig({ [name]: max })).not.toThrow();
+    expect(() => parseConfig({ [name]: min - 1 })).toThrow(name);
+    expect(() => parseConfig({ [name]: max + 1 })).toThrow(name);
+  });
 
   it("offers every choice that the card accepts", () => {
     const valuesOf = (name: string) => {
@@ -189,7 +192,7 @@ describe("createConfigForm", () => {
     expect(smallest).toBeLessThanOrEqual(0.01);
   });
 
-  it.each(["location_section", "sources_section"])(
+  it.each(["location_section", "sources_section", "updates_section"])(
     "keeps the %s closed until the user opens it",
     (name) => {
       const section = items.find((item) => item.name === name);

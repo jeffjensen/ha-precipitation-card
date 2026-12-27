@@ -6,13 +6,15 @@ import {
   COLDEST_RAIN,
   DAYS_AHEAD,
   DAYS_BACK,
-  type DaysLimit,
+  REFRESH_HOURS,
+  RETRY_MINUTES,
   SNOW_SOURCES,
   TARGET_UNITS,
   TEMPERATURE_UNITS,
   TOP_CHARTS,
   UNITS_SETTINGS,
   WATER_SOURCES,
+  type WholeNumberLimits,
 } from "./config";
 import { DEFAULT_TITLE, EDITOR_TEXT, OPTION } from "./constants";
 import type {
@@ -30,11 +32,12 @@ const SMALLEST_TARGET = 0.01;
 const LABELS: Readonly<Record<string, string>> = EDITOR_TEXT.labels;
 const HELPERS: Readonly<Record<string, string>> = EDITOR_TEXT.helpers;
 
-function createDaysField(name: string, limit: DaysLimit): FormField {
+function createSlider(name: string, limits: WholeNumberLimits): FormField {
+  const { default: defaultValue, min, max } = limits;
   return {
     name,
-    default: limit.default,
-    selector: { number: { min: 0, max: limit.max, mode: "slider" } },
+    default: defaultValue,
+    selector: { number: { min, max, mode: "slider" } },
   };
 }
 
@@ -147,6 +150,18 @@ function createSourcesSection(): FormSection {
   };
 }
 
+function createUpdatesSection(): FormSection {
+  return {
+    name: "updates_section",
+    type: "expandable",
+    flatten: true,
+    schema: [
+      createSlider(OPTION.refreshHours, REFRESH_HOURS),
+      createSlider(OPTION.retryMinutes, RETRY_MINUTES),
+    ],
+  };
+}
+
 export function createConfigForm(): ConfigForm {
   const showsBoth = [isOn(OPTION.showSnow), isOn(OPTION.showRain)];
   return {
@@ -160,8 +175,8 @@ export function createConfigForm(): ConfigForm {
       },
       createSwitch(OPTION.showLocation),
       createLocationSection(),
-      createDaysField(OPTION.daysBack, DAYS_BACK),
-      createDaysField(OPTION.daysAhead, DAYS_AHEAD),
+      createSlider(OPTION.daysBack, DAYS_BACK),
+      createSlider(OPTION.daysAhead, DAYS_AHEAD),
       createSwitch(OPTION.showRain),
       createSwitch(OPTION.showSnow),
       {
@@ -177,6 +192,7 @@ export function createConfigForm(): ConfigForm {
       },
       createTargetSection(),
       createSourcesSection(),
+      createUpdatesSection(),
     ],
     computeLabel: ({ name }) => LABELS[name],
     computeHelper: ({ name }) => HELPERS[name],

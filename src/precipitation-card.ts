@@ -334,8 +334,11 @@ export class PrecipitationCard extends LitElement {
   }
 
   #writeStatus(): string {
-    const { loadFailure } = this;
-    return loadFailure === null ? TEXT.loading : TEXT.notLoaded(loadFailure);
+    const { loadFailure, options } = this;
+    if (loadFailure === null || !options) {
+      return TEXT.loading;
+    }
+    return TEXT.notLoaded(loadFailure, options.intervals.retryMinutes);
   }
 
   #renderCredits() {
@@ -351,18 +354,20 @@ export class PrecipitationCard extends LitElement {
     const { feeds } = PrecipitationCard;
     if (hass && options && feeds) {
       const place = options.location ?? hass.config;
-      this.#controller.follow(feeds.feedFor(place, options.sources));
+      const feed = feeds.feedFor(place, options.sources);
+      this.#controller.follow(feed, options.intervals);
     }
   }
 
   /** The view names today, and tells which hours are over. */
   #isViewOutdated(): boolean {
-    if (!this.#view || !this.weather) {
+    if (!this.#view || !this.weather || !this.options) {
       return false;
     }
     const { readings } = this.weather;
+    const { refreshHours } = this.options.intervals;
     const now = new Date();
-    const forecastFrom = startOfForecast(readings, now);
+    const forecastFrom = startOfForecast(readings, now, refreshHours);
     return (
       localDate(now, readings.timeZone) !== this.#view.today ||
       forecastFrom.getTime() !== this.#view.forecastFrom.getTime()

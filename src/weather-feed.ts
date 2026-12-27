@@ -3,7 +3,7 @@
  * of a page that show the same place from the same sources share one feed, so
  * that the services get each request only once.
  */
-import type { Coordinates, SourceChoices } from "./config";
+import type { Coordinates, LoadIntervals, SourceChoices } from "./config";
 import { CARD_TAG } from "./constants";
 import { describeLoadFailure } from "./load-failure";
 import { roundPlace } from "./rounded-place";
@@ -21,15 +21,15 @@ const HOUR_MS = 60 * MINUTE_MS;
 /** Without this, all open pages would ask the free services at once. */
 const LONGEST_SPREAD_MS = 5 * MINUTE_MS;
 
-/** How long to wait after a service failed. */
-const RETRY_MS = 10 * MINUTE_MS;
+/** Right after a device is online again, a request can still fail. */
+const CONNECTION_DELAY_MS = 5_000;
 
 type Listener = () => void;
 
-/** Returns when the services know one more hour than at an earlier moment. */
-function nextObservationsMs(moment: Date): number {
+/** Returns when the services know some more hours than at an earlier moment. */
+function nextObservationsMs(moment: Date, hours: number): number {
   const knownUntil = endOfObservations(moment);
-  return knownUntil.getTime() + HOUR_MS + OBSERVATION_DELAY_MS;
+  return knownUntil.getTime() + hours * HOUR_MS + OBSERVATION_DELAY_MS;
 }
 
 export class WeatherFeed {
@@ -38,12 +38,19 @@ export class WeatherFeed {
   readonly #key: string;
   readonly #loader: WeatherLoader;
   readonly #storage: WeatherStorage;
-  readonly #listeners = new Set<Listener>();
+  readonly #listeners = new Map<Listener, LoadIntervals>();
   readonly #spreadMs = Math.random() * LONGEST_SPREAD_MS;
   #weather: Weather | null;
   #failure: string | null = null;
   #isLoading = false;
   #lastAttemptMs: number | null = null;
+  /** When to ask again because the device is online again. */
+  #connectedMs = 0;
+  /**
+   * How many answers in a row missed a service. An attempt without an answer of
+   * Open-Meteo does not count, because it asks no other service.
+   */
+  #incompleteAnswers = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -59,6 +66,9 @@ export class WeatherFeed {
     this.#loader = loader;
     this.#storage = storage;
     this.#weather = storage.read(key);
+    // Home Assistant takes the cards off a page that is hidden for 5 minutes,
+    // so the feed listens without them too. It lives as long as the page.
+    window.addEventListener("online", this.#askWhenConnected);
   }
 
   /** The last weather, or `null` before the first one. */
@@ -85,14 +95,17 @@ export class WeatherFeed {
    * Calls the listener after each change, and keeps the weather up to date
    * until the listener leaves.
    *
+   * @param intervals how often the listener wants new weather. When the
+   *   listeners differ, the shortest intervals count.
    * @returns a function that removes the listener
    */
-  subscribe(listener: Listener): () => void {
-    this.#listeners.add(listener);
+  subscribe(listener: Listener, intervals: LoadIntervals): () => void {
+    this.#listeners.set(listener, intervals);
     if (this.#listeners.size === 1) {
       document.addEventListener("visibilitychange", this.#refreshIfDue);
-      this.#refreshIfDue();
     }
+    // This listener can want new weather sooner than the earlier ones.
+    this.#refreshIfDue();
     return () => {
       this.#listeners.delete(listener);
       if (this.#listeners.size === 0) {
@@ -102,19 +115,47 @@ export class WeatherFeed {
     };
   }
 
+  #shortestIntervals(): LoadIntervals {
+    const all = [...this.#listeners.values()];
+    return {
+      refreshHours: Math.min(...all.map(({ refreshHours }) => refreshHours)),
+      retryMinutes: Math.min(...all.map(({ retryMinutes }) => retryMinutes)),
+    };
+  }
+
+  /**
+   * Returns when to ask again after a failure. A failure from before the
+   * device was online again needs no long wait. While Open-Meteo answers, the
+   * card has weather, so each wait for the other services is twice as long as
+   * the one before, up to the usual one.
+   */
+  #retryMs(startMs: number, usualMs: number, retryMinutes: number): number {
+    const waitMs = retryMinutes * MINUTE_MS;
+    const doublings = Math.max(0, this.#incompleteAnswers - 1);
+    const retryMs = this.hasFailed
+      ? startMs + waitMs
+      : Math.min(usualMs, startMs + waitMs * 2 ** doublings);
+    const isConnectionNewer = startMs < this.#connectedMs;
+    return isConnectionNewer ? Math.min(retryMs, this.#connectedMs) : retryMs;
+  }
+
   #dueInMs(): number {
     const now = Date.now();
+    const { refreshHours, retryMinutes } = this.#shortestIntervals();
     const failed = this.hasFailed || this.#weather?.failedSources.length;
     const loadedAt = this.#weather?.loadedAt ?? new Date(0);
-    const startMs = failed ? (this.#lastAttemptMs ?? 0) : loadedAt.getTime();
+    // A new page knows only the attempt that gave the stored weather.
+    const attemptMs = this.#lastAttemptMs ?? loadedAt.getTime();
+    const startMs = failed ? attemptMs : loadedAt.getTime();
     if (startMs > now) {
       // Someone corrected the clock of the computer. A wait until the wrong
       // time could take days, or be longer than a timer can be.
       return 0;
     }
+    const usualMs = nextObservationsMs(loadedAt, refreshHours) + this.#spreadMs;
     const dueMs = failed
-      ? startMs + RETRY_MS
-      : nextObservationsMs(loadedAt) + this.#spreadMs;
+      ? this.#retryMs(startMs, usualMs, retryMinutes)
+      : usualMs;
     return Math.max(0, dueMs - now);
   }
 
@@ -128,6 +169,13 @@ export class WeatherFeed {
       void this.#refresh();
     } else {
       this.#wait(dueInMs);
+    }
+  };
+
+  readonly #askWhenConnected = (): void => {
+    this.#connectedMs = Date.now() + CONNECTION_DELAY_MS;
+    if (this.#listeners.size > 0) {
+      this.#refreshIfDue();
     }
   };
 
@@ -157,6 +205,8 @@ export class WeatherFeed {
       if (this.#weather) {
         this.#storage.write(this.#key, this.#weather);
       }
+      const isIncomplete = this.#weather?.failedSources.length;
+      this.#incompleteAnswers = isIncomplete ? this.#incompleteAnswers + 1 : 0;
     } catch (error) {
       console.warn(`${CARD_TAG}: Could not load the weather.`, error);
       this.#failure = describeLoadFailure(error);
@@ -168,7 +218,7 @@ export class WeatherFeed {
   }
 
   #notify(): void {
-    for (const listener of this.#listeners) {
+    for (const listener of this.#listeners.keys()) {
       listener();
     }
   }

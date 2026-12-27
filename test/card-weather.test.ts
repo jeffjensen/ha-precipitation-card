@@ -193,6 +193,69 @@ describe("The weather of the card", () => {
     expect(card.shadowRoot?.querySelector(".credits")).toBeNull();
   });
 
+  it("tells how often it tries again", async () => {
+    loadModel.mockRejectedValue(new RequestError("No answer", null));
+    const card = await showCard({ retry_minutes: 30 });
+
+    expect(textOf(card, ".card-content")).toContain(
+      "The card tries again every 30 minutes.",
+    );
+  });
+
+  it("comes again after a failure as soon as the changed options say", async () => {
+    loadModel.mockRejectedValue(new RequestError("No answer", null));
+    const card = await showCard({ retry_minutes: 60 });
+    configure(card, { retry_minutes: 5 });
+    await settle(card);
+    expect(loadModel).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(loadModel).toHaveBeenCalledTimes(2);
+  });
+
+  it("arrives as often as the options say, also after a change", async () => {
+    const card = await showCard({ refresh_hours: 6 });
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(loadModel).toHaveBeenCalledTimes(1);
+
+    // The weather is older than an hour now, so the card asks at once.
+    configure(card, { refresh_hours: 1 });
+    await settle(card);
+    expect(loadModel).toHaveBeenCalledTimes(2);
+
+    configure(card, { refresh_hours: 3 });
+    await settle(card);
+    await vi.advanceTimersByTimeAsync(2 * 3_600_000);
+    expect(loadModel).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(loadModel).toHaveBeenCalledTimes(3);
+  });
+
+  it("stays known until a rare update is due", async () => {
+    loadModel.mockResolvedValue({
+      timeZone: "America/Detroit",
+      hours: SAMPLE_READINGS.forecastHours,
+    });
+    const options = {
+      past_source: "open_meteo",
+      forecast_source: "open_meteo",
+    };
+    const card = await showCard({
+      ...options,
+      snow_source: "estimate",
+      refresh_hours: 6,
+    });
+
+    // The observations end at 13:00, so the next answer comes after 19:15.
+    await vi.advanceTimersByTimeAsync(5 * 3_600_000 + 14 * 60_000);
+    card.hass = createHass();
+    await settle(card);
+
+    expect(loadModel).toHaveBeenCalledTimes(1);
+    expect(textOf(card, ".readout .rain")).not.toContain("unknown");
+    expect(card.shadowRoot?.querySelector(".value.unknown")).toBeNull();
+  });
+
   it("tells why it has no newer weather", async () => {
     const card = await showCard();
     expect(card.shadowRoot?.querySelector(".notice")).toBeNull();

@@ -65,7 +65,7 @@ export class DayDescriber {
 
   describe(day: DayPrecipitation): DayDescription {
     return {
-      title: this.#title(day.date),
+      title: this.title(day.date),
       snow: this.#snow(day),
       rain: this.#rain(day),
       equivalents: {
@@ -86,7 +86,8 @@ export class DayDescriber {
     return TEXT.equivalent[kind](format.withUnit(amount));
   }
 
-  #title(date: CalendarDate): string {
+  /** Writes a date with its weekday, and says so when it is today. */
+  title(date: CalendarDate): string {
     const text = this.#dates.format(new Date(date));
     return date === this.#today ? TEXT.today(text) : text;
   }

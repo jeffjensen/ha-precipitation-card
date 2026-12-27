@@ -91,6 +91,7 @@ describe("snowAsRainMm", () => {
         daysAhead: 7,
       },
       -5,
+      1,
     );
 
     for (const sampleDay of days) {

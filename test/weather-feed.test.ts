@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { SourceChoices } from "../src/config";
+import type { LoadIntervals, SourceChoices } from "../src/config";
 import { type WeatherFeed, WeatherFeeds } from "../src/weather-feed";
 import type { Weather, WeatherLoader } from "../src/weather-loader";
 import { WeatherStorage } from "../src/weather-storage";
@@ -16,6 +16,7 @@ const AUTOMATIC: SourceChoices = {
   past: "auto",
   snow: "auto",
 };
+const USUAL: LoadIntervals = { refreshHours: 1, retryMinutes: 10 };
 const MINUTE_MS = 60_000;
 
 type Load = WeatherLoader["load"];
@@ -37,8 +38,8 @@ function newWeather(changes: Partial<Weather> = {}): Weather {
 }
 
 /** Follows a feed until the test ends or stops it. */
-function follow(feed: WeatherFeed) {
-  const stop = feed.subscribe(() => undefined);
+function follow(feed: WeatherFeed, intervals = USUAL) {
+  const stop = feed.subscribe(() => undefined, intervals);
   stops.push(stop);
   return { stop };
 }
@@ -50,7 +51,7 @@ function recordSteps(feed: WeatherFeed) {
     feed.subscribe(() => {
       const { isLoading, weather, hasFailed } = feed;
       steps.push({ isLoading, weather, hasFailed });
-    }),
+    }, USUAL),
   );
   return steps;
 }
@@ -58,6 +59,15 @@ function recordSteps(feed: WeatherFeed) {
 function setVisibility(state: DocumentVisibilityState): void {
   vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
   document.dispatchEvent(new Event("visibilitychange"));
+}
+
+/** Tells the page that the device has a network connection again. */
+function reconnect(): void {
+  window.dispatchEvent(new Event("online"));
+}
+
+async function passSeconds(seconds: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(seconds * 1000);
 }
 
 async function passMinutes(minutes: number): Promise<void> {
@@ -293,6 +303,311 @@ describe("WeatherFeed", () => {
     expect(load).toHaveBeenCalledTimes(2);
     await passMinutes(1);
     expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks less and less often while a service is down, but not Open-Meteo", async () => {
+    load.mockImplementation(async function* () {
+      yield await Promise.resolve(newWeather({ failedSources: ["acis"] }));
+    });
+    follow(createFeeds().feedFor(PLACE, AUTOMATIC), {
+      ...USUAL,
+      refreshHours: 24,
+    });
+
+    // The waits are 10, 20, 40, and 80 minutes.
+    await passMinutes(149);
+    expect(load).toHaveBeenCalledTimes(4);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(5);
+  });
+
+  it("starts with the first wait again after every service answered", async () => {
+    const answers = [["acis"], ["acis"], [], ["acis"]] as const;
+    let count = 0;
+    load.mockImplementation(async function* () {
+      const failedSources = answers[count] ?? [];
+      count += 1;
+      yield await Promise.resolve(newWeather({ failedSources }));
+    });
+    follow(createFeeds().feedFor(PLACE, AUTOMATIC));
+
+    // The third answer is complete, and the fourth comes in the next hour.
+    await passMinutes(75);
+    expect(load).toHaveBeenCalledTimes(4);
+    await passMinutes(9);
+    expect(load).toHaveBeenCalledTimes(4);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(5);
+  });
+
+  it("goes on with the longer waits after Open-Meteo is back", async () => {
+    let count = 0;
+    load.mockImplementation(async function* () {
+      count += 1;
+      if (count === 3) {
+        throw new Error("No answer");
+      }
+      yield await Promise.resolve(newWeather({ failedSources: ["acis"] }));
+    });
+    follow(createFeeds().feedFor(PLACE, AUTOMATIC), {
+      ...USUAL,
+      refreshHours: 24,
+    });
+
+    // The waits are 10 and 20 minutes, 10 without Open-Meteo, and then 40.
+    await passMinutes(79);
+    expect(load).toHaveBeenCalledTimes(4);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(5);
+  });
+
+  it("does not wait longer for a service that is down than for the next hour", async () => {
+    vi.setSystemTime(new Date("2026-12-25T19:50:00Z"));
+    load.mockImplementation(async function* () {
+      yield await Promise.resolve(newWeather({ failedSources: ["acis"] }));
+    });
+    follow(createFeeds().feedFor(PLACE, AUTOMATIC), {
+      ...USUAL,
+      retryMinutes: 60,
+    });
+
+    await passMinutes(24);
+    expect(load).toHaveBeenCalledTimes(1);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits after a failure also when the page loads again", async () => {
+    load.mockImplementation(async function* () {
+      yield await Promise.resolve(newWeather({ failedSources: ["acis"] }));
+    });
+    const { stop } = follow(createFeeds().feedFor(PLACE, AUTOMATIC));
+    await passMinutes(4);
+    stop();
+
+    follow(createFeeds().feedFor(PLACE, AUTOMATIC));
+    await passMinutes(5);
+    expect(load).toHaveBeenCalledTimes(1);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("follows the shortest wait after a failure too", async () => {
+    load.mockImplementation(() => {
+      throw new Error("No answer");
+    });
+    const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
+    follow(feed, { ...USUAL, retryMinutes: 60 });
+    follow(feed, { ...USUAL, retryMinutes: 5 });
+
+    await passMinutes(4);
+    expect(load).toHaveBeenCalledTimes(1);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits as many hours as the card wants", async () => {
+    // The first answer has the observations until 18:00.
+    follow(createFeeds().feedFor(PLACE, AUTOMATIC), {
+      ...USUAL,
+      refreshHours: 6,
+    });
+    await passMinutes(5 * 60 + 14);
+    expect(load).toHaveBeenCalledTimes(1);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+    await passMinutes(6 * 60 - 1);
+    expect(load).toHaveBeenCalledTimes(2);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("waits as long after a failure as the card wants", async () => {
+    load.mockImplementation(() => {
+      throw new Error("No answer");
+    });
+    follow(createFeeds().feedFor(PLACE, AUTOMATIC), {
+      ...USUAL,
+      retryMinutes: 25,
+    });
+
+    await passMinutes(24);
+    expect(load).toHaveBeenCalledTimes(1);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  describe("when the device is online again", () => {
+    const RARE: LoadIntervals = { refreshHours: 24, retryMinutes: 60 };
+
+    function failOnce(): void {
+      load.mockImplementationOnce(() => {
+        throw new Error("No answer");
+      });
+    }
+
+    it("asks after a moment instead of the wait after a failure", async () => {
+      failOnce();
+      const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
+      follow(feed, RARE);
+      await passMinutes(20);
+      expect(load).toHaveBeenCalledTimes(1);
+
+      reconnect();
+      await passSeconds(4);
+      expect(load).toHaveBeenCalledTimes(1);
+      await passSeconds(1);
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(feed.hasFailed).toBe(false);
+    });
+
+    it("waits as usual when that attempt fails too", async () => {
+      failOnce();
+      failOnce();
+      follow(createFeeds().feedFor(PLACE, AUTOMATIC), RARE);
+      await passMinutes(20);
+      reconnect();
+      await passSeconds(5);
+      expect(load).toHaveBeenCalledTimes(2);
+
+      await passMinutes(59);
+      expect(load).toHaveBeenCalledTimes(2);
+      await passMinutes(1);
+      expect(load).toHaveBeenCalledTimes(3);
+    });
+
+    it("does not delay an attempt that is due sooner", async () => {
+      failOnce();
+      follow(createFeeds().feedFor(PLACE, AUTOMATIC), RARE);
+      await passSeconds(60 * 60 - 2);
+      reconnect();
+      await passSeconds(1);
+      expect(load).toHaveBeenCalledTimes(1);
+      await passSeconds(1);
+      expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    it("asks again when an attempt from before fails later", async () => {
+      load.mockImplementationOnce(async function* () {
+        yield await new Promise<Weather>((_resolve, reject) => {
+          setTimeout(() => {
+            reject(new Error("No answer"));
+          }, MINUTE_MS);
+        });
+      });
+      follow(createFeeds().feedFor(PLACE, AUTOMATIC), RARE);
+      await passSeconds(30);
+      reconnect();
+      await passSeconds(29);
+      expect(load).toHaveBeenCalledTimes(1);
+
+      // The attempt fails after a second, and the feed asks again at once.
+      await passSeconds(2);
+      expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    it("waits until somebody sees the page", async () => {
+      failOnce();
+      follow(createFeeds().feedFor(PLACE, AUTOMATIC), RARE);
+      await passMinutes(1);
+      setVisibility("hidden");
+      reconnect();
+      await passMinutes(10);
+      expect(load).toHaveBeenCalledTimes(1);
+
+      setVisibility("visible");
+      await passMinutes(0);
+      expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    it("asks when a card comes back, but not without a card", async () => {
+      // Home Assistant takes the dashboard off a page that is hidden for long.
+      failOnce();
+      const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
+      const { stop } = follow(feed, RARE);
+      await passMinutes(1);
+      stop();
+      reconnect();
+      await passMinutes(10);
+      expect(load).toHaveBeenCalledTimes(1);
+
+      follow(feed, RARE);
+      await passMinutes(0);
+      expect(load).toHaveBeenCalledTimes(2);
+    });
+
+    it("asks again also when only some of the services failed", async () => {
+      load.mockImplementationOnce(async function* () {
+        yield await Promise.resolve(newWeather({ failedSources: ["acis"] }));
+      });
+      const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
+      follow(feed, RARE);
+      await passMinutes(20);
+      expect(load).toHaveBeenCalledTimes(1);
+
+      reconnect();
+      await passSeconds(4);
+      expect(load).toHaveBeenCalledTimes(1);
+      await passSeconds(1);
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(feed.weather?.failedSources).toEqual([]);
+    });
+
+    it("goes on with the longer waits when a service is still down", async () => {
+      load.mockImplementation(async function* () {
+        yield await Promise.resolve(newWeather({ failedSources: ["acis"] }));
+      });
+      follow(createFeeds().feedFor(PLACE, AUTOMATIC), {
+        ...RARE,
+        retryMinutes: 10,
+      });
+      await passMinutes(5);
+      reconnect();
+      await passSeconds(5);
+      expect(load).toHaveBeenCalledTimes(2);
+
+      await passMinutes(19);
+      expect(load).toHaveBeenCalledTimes(2);
+      await passMinutes(1);
+      expect(load).toHaveBeenCalledTimes(3);
+    });
+
+    it("does not ask for weather that is still new", async () => {
+      follow(createFeeds().feedFor(PLACE, AUTOMATIC), RARE);
+      await passMinutes(20);
+      reconnect();
+      await passMinutes(20);
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("follows the card that waits the shortest, until it leaves", async () => {
+    const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
+    follow(feed, { ...USUAL, refreshHours: 6 });
+    await passMinutes(0);
+    const { stop } = follow(feed);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await passMinutes(15);
+    expect(load).toHaveBeenCalledTimes(2);
+
+    // The last answer has the observations until 19:00.
+    stop();
+    await passMinutes(6 * 60 - 1);
+    expect(load).toHaveBeenCalledTimes(2);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks at once when the weather is too old for a new card", async () => {
+    const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
+    follow(feed, { ...USUAL, refreshHours: 6 });
+    await passMinutes(120);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    follow(feed);
+    await passMinutes(0);
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it("does not ask again when the last card leaves during the loading", async () => {

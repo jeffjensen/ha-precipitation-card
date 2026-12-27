@@ -24,9 +24,6 @@ import {
 
 const HOUR_MS = 3_600_000;
 
-/** A card that works gets the observations of an hour before this. */
-const LONGEST_WAIT_MS = 2 * HOUR_MS;
-
 /** How many days to calculate before and after today. */
 export interface DayRange {
   readonly daysBack: number;
@@ -139,9 +136,17 @@ function useSnowReport(
  * observations, because the newest ones arrive with the next answer. But the
  * forecast does not tell what fell, so it no longer counts for an hour that is
  * over for longer than the wait for its observations.
+ *
+ * @param refreshHours the hours between two updates. A card that works gets the
+ *   observations of an hour at most one hour later than that.
  */
-export function startOfForecast({ observedUntil }: Readings, now: Date): Date {
-  const oldestMs = startOfHour(now).getTime() - LONGEST_WAIT_MS;
+export function startOfForecast(
+  { observedUntil }: Readings,
+  now: Date,
+  refreshHours: number,
+): Date {
+  const longestWaitMs = (refreshHours + 1) * HOUR_MS;
+  const oldestMs = startOfHour(now).getTime() - longestWaitMs;
   return new Date(Math.max(observedUntil.getTime(), oldestMs));
 }
 
@@ -193,17 +198,20 @@ function calculateDay(
  * @param now the present, which decides what is today at the location
  * @param coldestRainC the coldest hour that can have rain, for the days on
  *   which a station reports less snow than the water would make
+ * @param refreshHours the hours between two updates of the weather
  */
 export function dailyPrecipitation(
   readings: Readings,
   now: Date,
   range: DayRange,
   coldestRainC: number,
+  refreshHours: number,
 ): DayPrecipitation[] {
   const count = range.daysBack + 1 + range.daysAhead;
   const today = localDate(now, readings.timeZone);
   const first = addDays(today, -range.daysBack);
-  const forecastFrom = startOfForecast(readings, now).getTime();
+  const forecastStart = startOfForecast(readings, now, refreshHours);
+  const forecastFrom = forecastStart.getTime();
   return Array.from({ length: count }, (_, index) => {
     const date = addDays(first, index);
     return calculateDay(date, readings, forecastFrom, coldestRainC);
