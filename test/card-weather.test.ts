@@ -188,7 +188,7 @@ describe("The weather of the card", () => {
     expect(textOf(card, ".card-content")).toBe(
       "Home Could not load the weather: Open-Meteo did not answer. The internet " +
         "connection or the service can be down. The card tries again every " +
-        "10 minutes.",
+        "10 minutes. Refresh now",
     );
     expect(card.shadowRoot?.querySelector(".credits")).toBeNull();
   });
@@ -199,6 +199,18 @@ describe("The weather of the card", () => {
 
     expect(textOf(card, ".card-content")).toContain(
       "The card tries again every 30 minutes.",
+    );
+  });
+
+  it("tells that it tries again when the connection is back", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    loadModel.mockRejectedValue(new RequestError("No answer", null));
+    const card = await showCard({ retry_minutes: 30 });
+
+    expect(textOf(card, ".card-content")).toBe(
+      "Home Could not load the weather: this device has no network " +
+        "connection. The card tries again when the connection is back. " +
+        "Refresh now",
     );
   });
 
@@ -380,6 +392,68 @@ describe("The weather of the card", () => {
     const card = await showCard();
 
     expect(loadModel).toHaveBeenCalledTimes(1);
+    expect(card.shadowRoot?.querySelectorAll(".day")).toHaveLength(18);
+  });
+});
+
+describe("The button of the card", () => {
+  function findButton(card: PrecipitationCard): HTMLButtonElement | null {
+    return card.shadowRoot?.querySelector(".refresh") ?? null;
+  }
+
+  function isInactive(card: PrecipitationCard): boolean {
+    return findButton(card)?.getAttribute("aria-disabled") === "true";
+  }
+
+  it("loads the weather at once", async () => {
+    const card = await showCard({ refresh_hours: 24 });
+    expect(textOf(card, ".refresh")).toBe("Refresh now");
+
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    findButton(card)?.click();
+    await settle(card);
+
+    expect(loadModel).toHaveBeenCalledTimes(2);
+    expect(textOf(card, ".as-of")).toBe("As of Dec 25, 2026, 2:05 PM");
+  });
+
+  it("tells that it does nothing while new weather is on its way", async () => {
+    const card = await showCard();
+    expect(isInactive(card)).toBe(false);
+
+    let answer: () => void = () => undefined;
+    loadModel.mockReturnValue(
+      new Promise((resolve) => {
+        const hours = SAMPLE_READINGS.forecastHours;
+        answer = () => {
+          resolve({ timeZone: "Europe/London", hours });
+        };
+      }),
+    );
+    findButton(card)?.click();
+    await settle(card);
+    expect(isInactive(card)).toBe(true);
+
+    answer();
+    await settle(card);
+    expect(isInactive(card)).toBe(false);
+  });
+
+  it("is there after a failure, but not before the first answer", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    loadModel.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const card = await showCard();
+    expect(findButton(card)).toBeNull();
+
+    fail(new RequestError("No answer", null));
+    await settle(card);
+    findButton(card)?.click();
+    await settle(card);
+
     expect(card.shadowRoot?.querySelectorAll(".day")).toHaveLength(18);
   });
 });

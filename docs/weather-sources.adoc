@@ -39,6 +39,7 @@ Without Open-Meteo, the card shows its last weather, the time of it, and why it 
 When the device had no network connection, the card tries again a few seconds after the connection is back.
 The option `retry_minutes` changes the 10 minutes to another wait, from 5 to 60 minutes.
 While Open-Meteo answers and another service does not, each wait is twice as long as the one before, but never longer than until the usual update.
+The button *Refresh now* asks again at once, and the waits then start with the first one.
 
 The name of the town comes with the forecast, so the card asks no other service for it.
 Without a town, the card shows the name of the home in Home Assistant, or the coordinates of another place.
@@ -171,6 +172,7 @@ As with every website, a service also sees the IP address.
 The card asks once an hour while a dashboard shows it, 15 to 20 minutes after the full hour, and keeps the last weather in the storage of the browser.
 The option `refresh_hours` makes it ask less often, down to once in 24 hours.
 It cannot ask more often, because the services tell only once an hour what fell.
+The button *Refresh now* on the card makes it ask at once.
 All cards of a dashboard with the same place and the same services share the answers.
 When these cards have different values of `refresh_hours` or `retry_minutes`, the smallest ones count for all of them.
 

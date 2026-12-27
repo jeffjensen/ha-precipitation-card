@@ -27,6 +27,7 @@ import type {
   HomeAssistant,
 } from "./home-assistant";
 import { describePlace } from "./place-name";
+import { refreshStyles, renderRefreshButton } from "./refresh-button";
 import type { WateringSummary } from "./watering-summary";
 import { WeatherController } from "./weather-controller";
 import type { WeatherFeeds } from "./weather-feed";
@@ -84,6 +85,7 @@ export class PrecipitationCard extends LitElement {
   static override styles = [
     chartStyles,
     creditsStyles,
+    refreshStyles,
     css`
       .place {
         margin-bottom: 12px;
@@ -109,13 +111,15 @@ export class PrecipitationCard extends LitElement {
         line-height: 20px;
       }
 
-      /* All readouts are in the same place, and the highest one decides. */
-      .readouts {
+      /* All texts of a kind are in the same place, and the highest one decides. */
+      .readouts,
+      .verdicts {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
       }
 
-      .readouts > * {
+      .readouts > *,
+      .verdicts > * {
         grid-area: 1 / 1;
       }
 
@@ -124,7 +128,7 @@ export class PrecipitationCard extends LitElement {
       }
 
       .title,
-      .verdict {
+      .verdicts {
         font-weight: 500;
       }
 
@@ -229,6 +233,12 @@ export class PrecipitationCard extends LitElement {
   declare protected selectedDate: CalendarDate | null;
 
   #view: CardView | null = null;
+  /**
+   * The same weather with the texts of the other state: as if the card loaded
+   * newer weather, or as if it did not. The card keeps room for both. Otherwise,
+   * the button would move away from the finger that pressed it.
+   */
+  #otherView: CardView | null = null;
 
   readonly #controller = new WeatherController(this, (feed) => {
     this.weather = feed.weather;
@@ -299,7 +309,8 @@ export class PrecipitationCard extends LitElement {
     const content = ["hass", "weather", "isLoading", "options"];
     const hasNewContent = content.some((name) => changed.has(name));
     if (hasNewContent || this.#isViewOutdated()) {
-      this.#view = this.#createView();
+      this.#view = this.#createView(this.isLoading);
+      this.#otherView = this.#createView(!this.isLoading);
     }
     this.#forgetHiddenDay();
   }
@@ -338,15 +349,29 @@ export class PrecipitationCard extends LitElement {
     if (loadFailure === null || !options) {
       return TEXT.loading;
     }
-    return TEXT.notLoaded(loadFailure, options.intervals.retryMinutes);
+    const isOffline = loadFailure === TEXT.loadFailure.offline;
+    const retry = isOffline
+      ? TEXT.retryWhenOnline
+      : TEXT.retryEvery(options.intervals.retryMinutes);
+    return TEXT.notLoaded(loadFailure, retry);
   }
 
+  #renderRefreshButton(): TemplateResult {
+    return renderRefreshButton(this.isLoading, this.#refresh);
+  }
+
+  readonly #refresh = (): void => {
+    this.#controller.refreshNow();
+  };
+
   #renderCredits() {
-    const { hass, weather } = this;
-    if (!hass || !weather) {
+    const { hass, weather, loadFailure } = this;
+    const hasNoAnswer = weather === null && loadFailure === null;
+    if (!hass || hasNoAnswer) {
       return nothing;
     }
-    return renderWeatherCredits(weather, this.loadFailure, hass);
+    const button = this.#renderRefreshButton();
+    return renderWeatherCredits(weather, loadFailure, hass, button);
   }
 
   #followPlace(): void {
@@ -374,8 +399,8 @@ export class PrecipitationCard extends LitElement {
     );
   }
 
-  #createView(): CardView | null {
-    const { hass, weather, options, isLoading } = this;
+  #createView(isLoading: boolean): CardView | null {
+    const { hass, weather, options } = this;
     if (!hass || !weather || !options) {
       return null;
     }
@@ -410,12 +435,14 @@ export class PrecipitationCard extends LitElement {
       ${renderChart(view, selected, this.#selectDay)}
       <div class="readouts">
         <div class="readout">${this.#renderReadout(view, selected)}</div>
-        ${view.days.map(
-          ({ date }) => html`
-            <div class="room" aria-hidden="true">
-              ${this.#renderReadout(view, date)}
-            </div>
-          `,
+        ${[view, ...this.#viewsWithOtherTexts(view)].map((state) =>
+          state.days.map(
+            ({ date }) => html`
+              <div class="room" aria-hidden="true">
+                ${this.#renderReadout(state, date)}
+              </div>
+            `,
+          ),
         )}
       </div>
       ${view.watering ? this.#renderWatering(view.watering) : nothing}
@@ -456,11 +483,32 @@ export class PrecipitationCard extends LitElement {
     `;
   }
 
+  /** Without a gap, loading changes no text, so one room is enough. */
+  #viewsWithOtherTexts(view: CardView): CardView[] {
+    const other = this.#otherView;
+    const isEqual = view.days.every(({ description }, index) => {
+      const otherDescription = other?.days[index]?.description;
+      return (
+        description.snow === otherDescription?.snow &&
+        description.rain === otherDescription.rain
+      );
+    });
+    return other && !isEqual ? [other] : [];
+  }
+
   #renderWatering({ verdict, facts }: WateringSummary): TemplateResult {
+    const otherVerdict = this.#otherView?.watering?.verdict;
     return html`
       <div class="watering">
         <div class="watering-title">${TEXT.waterTitle}</div>
-        <div class="verdict">${verdict}</div>
+        <div class="verdicts">
+          <div class="verdict">${verdict}</div>
+          ${
+            otherVerdict === verdict
+              ? nothing
+              : html`<div class="room" aria-hidden="true">${otherVerdict}</div>`
+          }
+        </div>
         <dl class="facts">
           ${facts.map(
             ({ name, value }) => html`

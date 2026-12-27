@@ -199,6 +199,16 @@ describe("The card on a dashboard", () => {
     expect(Math.abs(rows - card.getCardSize())).toBeLessThan(0.6);
   });
 
+  it("has a button that a finger can hit without the link below it", async () => {
+    const card = await placeCard({ width: PHONE_WIDTH });
+    const button = findOne(card, ".refresh").getBoundingClientRect();
+    const credits = findOne(card, ".credits").getBoundingClientRect();
+
+    // The smallest target that the accessibility guidelines (WCAG 2.2) allow.
+    expect(button.height).toBeGreaterThanOrEqual(24);
+    expect(credits.top - button.bottom).toBeGreaterThanOrEqual(2);
+  });
+
   it("shows the place close below the title", async () => {
     const card = await placeCard({ width: DESKTOP_WIDTH });
     const place = findOne(card, ".place").getBoundingClientRect();

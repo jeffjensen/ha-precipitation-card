@@ -141,11 +141,14 @@ export const EDITOR_TEXT = {
 export const TEXT = {
   loading: "Loading the weather…",
   loadingNew: "Loading new weather…",
-  notLoaded: (cause: string, retryMinutes: number) =>
-    `Could not load the weather: ${cause} The card tries again every ` +
-    `${String(retryMinutes)} minutes.`,
+  notLoaded: (cause: string, retry: string) =>
+    `Could not load the weather: ${cause} ${retry}`,
+  retryEvery: (minutes: number) =>
+    `The card tries again every ${String(minutes)} minutes.`,
+  retryWhenOnline: "The card tries again when the connection is back.",
   weatherDataBy: "Weather data by",
   asOf: (time: string) => `As of ${time}`,
+  refresh: "Refresh now",
   outdated: (cause: string) => `Could not load new weather: ${cause}`,
   lessExact: (services: string) =>
     `No answer from ${services}, so some amounts can be less exact.`,
