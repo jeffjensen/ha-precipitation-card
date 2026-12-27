@@ -9,7 +9,12 @@ import { TEXT } from "../src/constants";
 import type { CardConfig, HomeAssistant } from "../src/home-assistant";
 import type { Readings } from "../src/precipitation";
 import { PrecipitationCard } from "../src/precipitation-card";
-import { SAMPLE_NOW, SAMPLE_READINGS, createWeather } from "./sample-readings";
+import {
+  SAMPLE_NOW,
+  SAMPLE_READINGS,
+  SAMPLE_TIME_ZONE,
+  createWeather,
+} from "./sample-readings";
 
 // The browser creates only registered elements.
 customElements.define("test-precipitation-card", PrecipitationCard);
@@ -109,6 +114,7 @@ function pressKey(card: PrecipitationCard, init: KeyboardEventInit): boolean {
 }
 
 beforeEach(() => {
+  vi.stubEnv("TZ", SAMPLE_TIME_ZONE);
   vi.useFakeTimers({ toFake: ["Date"], now: SAMPLE_NOW });
 });
 
@@ -531,7 +537,7 @@ describe("PrecipitationCard details", () => {
 
     expect(textsOf(card, ".readout .title")).toEqual(["Today, Fri, Dec 25"]);
     expect(textsOf(card, ".readout .snow")).toEqual([
-      "Snow 1.4 in so far (estimated), 2.5 in forecast As rain: 0.28 in",
+      "Snow 1.4 in (estimated) until 2 PM, 2.5 in forecast As rain: 0.28 in",
     ]);
   });
 
@@ -786,18 +792,20 @@ describe("PrecipitationCard updates", () => {
   it("stops counting an old forecast when time passes without weather", async () => {
     const card = await showCard();
     const readRain = () => textsOf(card, ".readout .rain").at(0);
-    expect(readRain()).toBe("Rain 0 in so far, 0 in forecast");
+    expect(readRain()).toBe("Rain 0 in until 2 PM, 0 in forecast");
 
     // The observations end at 14:00, and it is now 16:59 and then 17:00.
     vi.setSystemTime(new Date("2026-12-25T21:59:59Z"));
     card.hass = createHass("in");
     await card.updateComplete;
-    expect(readRain()).toBe("Rain 0 in so far, 0 in forecast");
+    expect(readRain()).toBe("Rain 0 in until 2 PM, 0 in forecast");
 
     vi.setSystemTime(new Date("2026-12-25T22:00:00Z"));
     card.hass = createHass("in");
     await card.updateComplete;
-    expect(readRain()).toBe("Rain 0 in so far, then unknown, 0 in forecast");
+    expect(readRain()).toBe(
+      "Rain 0 in until 2 PM, unknown until 3 PM, 0 in forecast",
+    );
     expect(textsOf(card, ".day.today .value")).toEqual(["?", "?"]);
     expect(textsOf(card, ".fact").at(0)).toBe("Last 7 days at least 0.95 in");
   });

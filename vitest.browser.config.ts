@@ -21,7 +21,8 @@ const tap: BrowserCommand<[selector: string]> = async (
   await iframe.locator(selector).tap({ force: true });
 };
 
-const contextOptions = { hasTouch: true };
+// The sample weather is in this time zone, so the card does not need to name it.
+const contextOptions = { hasTouch: true, timezoneId: "America/Detroit" };
 
 const edge = {
   browser: "chromium",

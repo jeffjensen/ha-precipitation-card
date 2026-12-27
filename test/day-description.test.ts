@@ -19,6 +19,7 @@ function createDescriber(showsEquivalents: boolean): DayDescriber {
     new AmountFormat("snow", "metric", LOCALE),
     new AmountFormat("water", "metric", LOCALE),
     showsEquivalents,
+    { observedUntil: "2 PM", forecastFrom: "5 PM" },
   );
 }
 
@@ -85,7 +86,7 @@ describe("DayDescriber", () => {
     });
   });
 
-  it("separates what fell today from the forecast", () => {
+  it("tells until when the amount of today fell, and what comes after", () => {
     const day = {
       date: TODAY,
       observed: { ...DRY, snowCm: 1 },
@@ -93,8 +94,8 @@ describe("DayDescriber", () => {
     };
 
     expect(describeDay(day)).toMatchObject({
-      snow: "1.0 cm so far (estimated), 2.0 cm forecast",
-      rain: "0 mm so far, 3.0 mm forecast",
+      snow: "1.0 cm (estimated) until 2 PM, 2.0 cm forecast",
+      rain: "0 mm until 2 PM, 3.0 mm forecast",
     });
   });
 
@@ -108,8 +109,8 @@ describe("DayDescriber", () => {
     expect(
       describeDay({ observed: unknown, expected: { ...DRY, rainMm: 3 } }),
     ).toMatchObject({
-      snow: "unknown so far, 0 cm forecast",
-      rain: "unknown so far, 3.0 mm forecast",
+      snow: "unknown until 2 PM, 0 cm forecast",
+      rain: "unknown until 2 PM, 3.0 mm forecast",
     });
     expect(describeDay({ expected: unknown }).rain).toBe("unknown forecast");
   });
@@ -119,14 +120,14 @@ describe("DayDescriber", () => {
     const expected = { ...DRY, rainMm: 3 };
 
     expect(describeDay({ observed, expected, hasGap: true })).toMatchObject({
-      snow: "1.0 cm so far (estimated), then unknown, 0 cm forecast",
-      rain: "2.0 mm so far, then unknown, 3.0 mm forecast",
+      snow: "1.0 cm (estimated) until 2 PM, unknown until 5 PM, 0 cm forecast",
+      rain: "2.0 mm until 2 PM, unknown until 5 PM, 3.0 mm forecast",
     });
     expect(describeDay({ observed, hasGap: true }).rain).toBe(
-      "2.0 mm so far, then unknown",
+      "2.0 mm until 2 PM, then unknown",
     );
     expect(describeDay({ expected, hasGap: true }).rain).toBe(
-      "unknown so far, 3.0 mm forecast",
+      "unknown until 5 PM, 3.0 mm forecast",
     );
     expect(describeDay({ hasGap: true }).rain).toBe("unknown");
   });

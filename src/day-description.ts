@@ -21,12 +21,21 @@ export interface DayDescription {
   readonly equivalents: Readonly<Record<PanelKind, string | null>>;
 }
 
+/** The hours that divide a day, as texts. */
+export interface DividingHours {
+  /** The end of the observations. */
+  readonly observedUntil: string;
+  /** From when the forecast counts. */
+  readonly forecastFrom: string;
+}
+
 export class DayDescriber {
   readonly #today: CalendarDate;
   readonly #dates: Intl.DateTimeFormat;
   readonly #snowFormat: AmountFormat;
   readonly #waterFormat: AmountFormat;
   readonly #showsEquivalents: boolean;
+  readonly #hours: DividingHours;
 
   constructor(
     today: CalendarDate,
@@ -34,6 +43,7 @@ export class DayDescriber {
     snowFormat: AmountFormat,
     waterFormat: AmountFormat,
     showsEquivalents: boolean,
+    hours: DividingHours,
   ) {
     this.#today = today;
     this.#dates = new Intl.DateTimeFormat(locale.language, {
@@ -46,6 +56,7 @@ export class DayDescriber {
     this.#snowFormat = snowFormat;
     this.#waterFormat = waterFormat;
     this.#showsEquivalents = showsEquivalents;
+    this.#hours = hours;
   }
 
   describe(day: DayPrecipitation): DayDescription {
@@ -85,40 +96,42 @@ export class DayDescriber {
       }
       return amounts.snowCm ? TEXT.estimated(text) : text;
     };
-    return joinParts(day, write, label);
+    return this.#joinParts(day, write, label);
   }
 
   #rain(day: DayPrecipitation): string {
     const write = ({ rainMm }: Amounts) =>
       rainMm === null ? TEXT.unknown : this.#waterFormat.withUnit(rainMm);
-    return joinParts(day, write, (text) => text);
+    return this.#joinParts(day, write, (text) => text);
   }
-}
 
-/**
- * Joins what fell, what is unknown because of a gap, and what the forecast adds.
- *
- * @param write writes an amount
- * @param label adds to the text of what fell how sure it is
- */
-function joinParts(
-  { observed, expected, hasGap }: DayPrecipitation,
-  write: (amounts: Amounts) => string,
-  label: (text: string, amounts: Amounts) => string,
-): string {
-  const isOver = !expected && !hasGap;
-  const parts: string[] = [];
-  if (observed) {
-    const fell = write(observed);
-    parts.push(label(isOver ? fell : TEXT.soFar(fell), observed));
-    if (hasGap) {
-      parts.push(TEXT.thenUnknown);
+  /**
+   * Joins what fell, what is unknown because of a gap, and what the forecast
+   * adds.
+   *
+   * @param write writes an amount
+   * @param label adds to the text of what fell how sure it is
+   */
+  #joinParts(
+    { observed, expected, hasGap }: DayPrecipitation,
+    write: (amounts: Amounts) => string,
+    label: (text: string, amounts: Amounts) => string,
+  ): string {
+    const { observedUntil, forecastFrom } = this.#hours;
+    const isOver = !expected && !hasGap;
+    const parts: string[] = [];
+    if (observed) {
+      const fell = label(write(observed), observed);
+      parts.push(isOver ? fell : TEXT.until(fell, observedUntil));
     }
-  } else if (hasGap) {
-    parts.push(expected ? TEXT.soFar(TEXT.unknown) : TEXT.unknown);
+    if (hasGap && expected) {
+      parts.push(TEXT.until(TEXT.unknown, forecastFrom));
+    } else if (hasGap) {
+      parts.push(observed ? TEXT.thenUnknown : TEXT.unknown);
+    }
+    if (expected) {
+      parts.push(TEXT.forecast(write(expected)));
+    }
+    return parts.join(", ");
   }
-  if (expected) {
-    parts.push(TEXT.forecast(write(expected)));
-  }
-  return parts.join(", ");
 }
