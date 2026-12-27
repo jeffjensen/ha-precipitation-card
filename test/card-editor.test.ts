@@ -100,15 +100,18 @@ describe("createConfigForm", () => {
     expect(switches.map((field) => form.computeLabel(field))).toEqual([
       "Show the title",
       "Show the location",
-      "Show snow",
       "Show rain",
+      "Show snow",
       "Show snow as rain, and rain as snow",
       "Show the summary for watering",
     ]);
   });
 
-  it("offers snow as rain only when the card shows both", () => {
-    expect(findField(OPTION.showEquivalents).visible).toEqual([
+  it.each([
+    ["snow as rain", OPTION.showEquivalents],
+    ["the order of the charts", OPTION.topChart],
+  ])("offers %s only when the card shows both", (_name, option) => {
+    expect(findField(option).visible).toEqual([
       { field: OPTION.showSnow, operator: "not_eq", value: false },
       { field: OPTION.showRain, operator: "not_eq", value: false },
     ]);
@@ -222,6 +225,7 @@ describe("createStubConfig", () => {
     const stub = createStubConfig();
 
     expect(stub).toEqual({
+      top_chart: "rain",
       units: "auto",
       forecast_source: "auto",
       past_source: "auto",
