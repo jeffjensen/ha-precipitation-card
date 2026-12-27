@@ -627,6 +627,58 @@ describe("WeatherFeed", () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it("asks at once when the user wants it, and then as usual", async () => {
+    const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
+    follow(feed);
+    // The usual updates are at 14:15 and 15:15.
+    await passMinutes(30);
+    expect(load).toHaveBeenCalledTimes(2);
+
+    feed.refreshNow();
+    await passMinutes(0);
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(feed.weather?.loadedAt).toEqual(new Date("2026-12-25T19:30:00Z"));
+
+    await passMinutes(44);
+    expect(load).toHaveBeenCalledTimes(3);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not ask twice when the user is impatient", async () => {
+    load.mockImplementation(async function* () {
+      await new Promise((resolve) => setTimeout(resolve, 2 * MINUTE_MS));
+      yield newWeather();
+    });
+    const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
+    follow(feed);
+
+    feed.refreshNow();
+    await passMinutes(1);
+    feed.refreshNow();
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await passMinutes(1);
+    feed.refreshNow();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts with the first wait again after the user asked", async () => {
+    load.mockImplementation(async function* () {
+      yield await Promise.resolve(newWeather({ failedSources: ["acis"] }));
+    });
+    const feed = createFeeds().feedFor(PLACE, AUTOMATIC);
+    follow(feed, { ...USUAL, refreshHours: 24 });
+    await passMinutes(30);
+    expect(load).toHaveBeenCalledTimes(3);
+
+    feed.refreshNow();
+    await passMinutes(9);
+    expect(load).toHaveBeenCalledTimes(4);
+    await passMinutes(1);
+    expect(load).toHaveBeenCalledTimes(5);
+  });
+
   it("does not ask twice while it waits for an answer", async () => {
     load.mockImplementation(async function* () {
       yield await new Promise<Weather>(() => undefined);

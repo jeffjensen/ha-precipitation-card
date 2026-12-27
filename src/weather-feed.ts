@@ -115,6 +115,16 @@ export class WeatherFeed {
     };
   }
 
+  /** Loads the weather without a wait, unless it is already on its way. */
+  refreshNow(): void {
+    if (this.#isLoading) {
+      return;
+    }
+    // Whoever asks does not want the longer waits after the failures before.
+    this.#incompleteAnswers = 0;
+    void this.#refresh();
+  }
+
   #shortestIntervals(): LoadIntervals {
     const all = [...this.#listeners.values()];
     return {

@@ -51,6 +51,11 @@ export class WeatherController implements ReactiveController {
     }
   }
 
+  /** Loads the weather without a wait for the next update. */
+  refreshNow(): void {
+    this.#subject?.feed.refreshNow();
+  }
+
   hostConnected(): void {
     this.#isConnected = true;
     this.#start();

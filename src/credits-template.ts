@@ -19,9 +19,16 @@ export const creditsStyles = css`
     color: var(--secondary-text-color);
   }
 
-  .notice,
-  .as-of {
+  .notice {
     margin-top: 12px;
+  }
+
+  .update {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin: 8px 0 2px;
   }
 
   .credits a {
@@ -62,18 +69,29 @@ function writeNotice(
 }
 
 /**
+ * @param weather `null` when the first attempt to load it failed. Only the button
+ *   is then below the message, and it stays the same button for the weather.
  * @param loadFailure why the card could not load newer weather, or `null`
+ * @param refreshButton loads newer weather, next to the time of this one
  */
 export function renderWeatherCredits(
-  weather: Weather,
+  weather: Weather | null,
   loadFailure: string | null,
   hass: HomeAssistant,
+  refreshButton: TemplateResult,
 ): TemplateResult {
-  const notice = writeNotice(weather, loadFailure);
-  const time = createTimeFormat(hass).format(weather.loadedAt);
+  const notice = weather && writeNotice(weather, loadFailure);
+  const time = weather && createTimeFormat(hass).format(weather.loadedAt);
   return html`
     ${notice === null ? nothing : html`<div class="notice">${notice}</div>`}
-    <div class="as-of">${TEXT.asOf(time)}</div>
-    ${renderCredits(weather.sources)}
+    <div class="update">
+      ${
+        time === null
+          ? nothing
+          : html`<span class="as-of">${TEXT.asOf(time)}</span>`
+      }
+      ${refreshButton}
+    </div>
+    ${weather ? renderCredits(weather.sources) : nothing}
   `;
 }

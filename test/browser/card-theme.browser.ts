@@ -63,6 +63,8 @@ const USES: readonly (readonly [
   [".readout .rain .mark", "backgroundColor", "--blue-color"],
   [".verdict", "color", "--primary-text-color"],
   [".fact dt", "color", "--secondary-text-color"],
+  [".refresh", "color", "--primary-text-color"],
+  [".refresh", "borderBottomColor", "--divider-color"],
 ];
 
 useDashboard();
