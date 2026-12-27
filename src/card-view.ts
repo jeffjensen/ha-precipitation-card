@@ -2,10 +2,10 @@
  * Turns the readings into everything that the card shows, so that the element
  * itself has only to draw it.
  */
-import { type CalendarDate, addDays } from "./calendar";
+import { type CalendarDate, addDays, localDate } from "./calendar";
 import { type Panel, type PanelKind, createPanel } from "./chart-model";
 import type { CardOptions } from "./config";
-import { dailyPrecipitation } from "./daily-totals";
+import { dailyPrecipitation, startOfForecast } from "./daily-totals";
 import { type DayDescription, DayDescriber } from "./day-description";
 import type { HomeAssistant } from "./home-assistant";
 import type { Readings } from "./precipitation";
@@ -29,6 +29,8 @@ export interface DayColumn {
 
 export interface CardView {
   readonly today: CalendarDate;
+  /** The moment from which the forecast counts. */
+  readonly forecastFrom: Date;
   readonly days: readonly DayColumn[];
   readonly panels: readonly Panel[];
   /** `null` when the options leave it out. */
@@ -67,14 +69,15 @@ function writeDayOfMonth(
 /**
  * Creates the view.
  *
- * @param today the date at the location of the readings
+ * @param now the present, which decides what is over
  */
 export function createCardView(
   readings: Readings,
   options: CardOptions,
   hass: HomeAssistant,
-  today: CalendarDate,
+  now: Date,
 ): CardView {
+  const today = localDate(now, readings.timeZone);
   const { locale } = hass;
   const homeAssistantUnit = hass.config.unit_system.accumulated_precipitation;
   const units = resolveUnits(options.units, homeAssistantUnit);
@@ -87,7 +90,7 @@ export function createCardView(
     daysAhead: Math.max(options.daysAhead, COMING_DAYS_AFTER_TODAY),
   };
   const { coldestRainC } = options;
-  const allDays = dailyPrecipitation(readings, today, range, coldestRainC);
+  const allDays = dailyPrecipitation(readings, now, range, coldestRainC);
   const first = addDays(today, -options.daysBack);
   const last = addDays(today, options.daysAhead);
   const days = allDays.filter(({ date }) => date >= first && date <= last);
@@ -118,6 +121,7 @@ export function createCardView(
 
   return {
     today,
+    forecastFrom: startOfForecast(readings, now),
     days: days.map((day) => ({
       date: day.date,
       weekday: weekdays.format(new Date(day.date)),

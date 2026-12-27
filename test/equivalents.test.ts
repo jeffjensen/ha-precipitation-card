@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { dailyPrecipitation } from "../src/daily-totals";
 import { rainAsSnowCm, snowAsRainMm } from "../src/equivalents";
 import type { Amounts, DayPrecipitation } from "../src/precipitation";
-import { SAMPLE_READINGS, SAMPLE_TODAY } from "./sample-readings";
+import { SAMPLE_NOW, SAMPLE_READINGS } from "./sample-readings";
 
 function amounts(partial: Partial<Amounts>): Amounts {
   return {
@@ -22,11 +22,13 @@ function amounts(partial: Partial<Amounts>): Amounts {
 function day(
   observed: Partial<Amounts> | null,
   expected: Partial<Amounts> | null = null,
+  hasGap = false,
 ): DayPrecipitation {
   return {
     date: "2026-12-25",
     observed: observed && amounts(observed),
     expected: expected && amounts(expected),
+    hasGap,
   };
 }
 
@@ -74,6 +76,8 @@ describe("snowAsRainMm", () => {
   it.each([
     ["the past", day({ snowCm: null })],
     ["a part of today", day({ snowCm: null }, { waterMm: 5, snowCm: 5 })],
+    ["the hours of a gap", day({ snowCm: 5 }, { snowCm: 5 }, true)],
+    ["a day that is only a gap", day(null, null, true)],
   ])("is unknown when the snow of %s is", (_name, unknown) => {
     expect(snowAsRainMm(unknown)).toBeNull();
   });
@@ -81,7 +85,7 @@ describe("snowAsRainMm", () => {
   it("agrees with the water of every sample day", () => {
     const days = dailyPrecipitation(
       SAMPLE_READINGS,
-      SAMPLE_TODAY,
+      SAMPLE_NOW,
       {
         daysBack: 10,
         daysAhead: 7,
@@ -89,11 +93,12 @@ describe("snowAsRainMm", () => {
       -5,
     );
 
-    for (const { date, observed, expected } of days) {
+    for (const sampleDay of days) {
+      const { observed, expected } = sampleDay;
       const parts = [observed, expected].flatMap((part) => part ?? []);
       const sumOf = (read: (part: Amounts) => number | null) =>
         parts.reduce((sum, part) => sum + (read(part) ?? Number.NaN), 0);
-      const melted = snowAsRainMm({ date, observed, expected });
+      const melted = snowAsRainMm(sampleDay);
 
       expect(
         (melted ?? Number.NaN) + sumOf(({ rainMm }) => rainMm),
@@ -113,5 +118,6 @@ describe("rainAsSnowCm", () => {
 
   it("is unknown when a part of the rain is", () => {
     expect(rainAsSnowCm(day({ rainMm: 2 }, { rainMm: null }))).toBeNull();
+    expect(rainAsSnowCm(day({ rainMm: 2 }, null, true))).toBeNull();
   });
 });

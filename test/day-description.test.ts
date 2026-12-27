@@ -35,6 +35,7 @@ function describeDay(day: Partial<DayPrecipitation>, showsEquivalents = true) {
     date: "2026-12-18",
     observed: null,
     expected: null,
+    hasGap: false,
     ...day,
   });
   // The no-break space before a unit is hard to see in a test.
@@ -111,6 +112,23 @@ describe("DayDescriber", () => {
       rain: "unknown so far, 3.0 mm forecast",
     });
     expect(describeDay({ expected: unknown }).rain).toBe("unknown forecast");
+  });
+
+  it("says that the amount of a gap is unknown", () => {
+    const observed = { ...DRY, snowCm: 1, rainMm: 2 };
+    const expected = { ...DRY, rainMm: 3 };
+
+    expect(describeDay({ observed, expected, hasGap: true })).toMatchObject({
+      snow: "1.0 cm so far (estimated), then unknown, 0 cm forecast",
+      rain: "2.0 mm so far, then unknown, 3.0 mm forecast",
+    });
+    expect(describeDay({ observed, hasGap: true }).rain).toBe(
+      "2.0 mm so far, then unknown",
+    );
+    expect(describeDay({ expected, hasGap: true }).rain).toBe(
+      "unknown so far, 3.0 mm forecast",
+    );
+    expect(describeDay({ hasGap: true }).rain).toBe("unknown");
   });
 
   it("tells what the whole day would be as the other kind", () => {

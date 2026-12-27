@@ -3,7 +3,7 @@
  * the past days, the measured snow, and the forecast. Open-Meteo covers every
  * place, and fills in where another source has no data.
  */
-import { type CalendarDate, localDate } from "./calendar";
+import { type CalendarDate, localDate, startOfHour } from "./calendar";
 import type { Coordinates, SourceChoices } from "./config";
 import { CARD_TAG, type SERVICES } from "./constants";
 import type { HourlyWeather, Readings } from "./precipitation";
@@ -61,13 +61,9 @@ export interface Weather {
   readonly town: string | null;
 }
 
-function hourOf(moment: Date): Date {
-  return new Date(Math.floor(moment.getTime() / HOUR_MS) * HOUR_MS);
-}
-
 /** Returns the end of the last hour that the services know. */
 export function endOfObservations(now: Date): Date {
-  return hourOf(new Date(now.getTime() - OBSERVATION_DELAY_MS));
+  return startOfHour(new Date(now.getTime() - OBSERVATION_DELAY_MS));
 }
 
 /** Uses the official forecast for each hour that it has. */

@@ -3,7 +3,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { addDays, localDate, startOfDay } from "../src/calendar";
+import { addDays, localDate, startOfDay, startOfHour } from "../src/calendar";
 
 const MARQUETTE = "America/Detroit";
 
@@ -12,6 +12,15 @@ function hoursOf(date: string, timeZone: string): number {
   const end = startOfDay(addDays(date, 1), timeZone).getTime();
   return (end - start) / 3_600_000;
 }
+
+describe("startOfHour", () => {
+  it("is the last full hour, which can be the moment itself", () => {
+    const hour = new Date("2026-12-25T19:00:00Z");
+
+    expect(startOfHour(new Date("2026-12-25T19:59:59.999Z"))).toEqual(hour);
+    expect(startOfHour(hour)).toEqual(hour);
+  });
+});
 
 describe("localDate", () => {
   it("uses the day of the location, not of UTC", () => {

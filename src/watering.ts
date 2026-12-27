@@ -36,12 +36,16 @@ export type TargetComparison =
   /** An unknown day could still reach the target. */
   | { readonly result: "unknown" };
 
-function sumDays(amounts: readonly Amounts[]): WaterSum {
-  const unknown = amounts.filter(({ waterMm }) => waterMm === null);
-  return {
-    waterMm: amounts.reduce((sum, { knownWaterMm }) => sum + knownWaterMm, 0),
-    unknownDays: unknown.length,
-  };
+function sumKnown(amounts: readonly Amounts[]): number {
+  return amounts.reduce((sum, { knownWaterMm }) => sum + knownWaterMm, 0);
+}
+
+function isPastUnknown({ observed, hasGap }: DayPrecipitation): boolean {
+  return hasGap || observed?.waterMm === null;
+}
+
+function isForecastUnknown({ expected }: DayPrecipitation): boolean {
+  return expected?.waterMm === null;
 }
 
 /**
@@ -58,11 +62,17 @@ export function sumWater(
   const past = relevant.flatMap(({ observed }) => observed ?? []);
   const expected = relevant.flatMap((day) => day.expected ?? []);
   const unknown = relevant.filter(
-    (day) => day.observed?.waterMm === null || day.expected?.waterMm === null,
+    (day) => isPastUnknown(day) || isForecastUnknown(day),
   );
   return {
-    past: sumDays(past),
-    expected: sumDays(expected),
+    past: {
+      waterMm: sumKnown(past),
+      unknownDays: relevant.filter(isPastUnknown).length,
+    },
+    expected: {
+      waterMm: sumKnown(expected),
+      unknownDays: relevant.filter(isForecastUnknown).length,
+    },
     unknownDays: unknown.length,
   };
 }

@@ -26,11 +26,13 @@ function amounts(partial: Partial<Amounts>): Amounts {
 function day(
   observed: Partial<Amounts> | null,
   expected: Partial<Amounts> | null = null,
+  hasGap = false,
 ): DayPrecipitation {
   return {
     date: "2026-12-25",
     observed: observed && amounts(observed),
     expected: expected && amounts(expected),
+    hasGap,
   };
 }
 
@@ -101,6 +103,8 @@ describe("createPanel", () => {
     ["the past", day({ rainMm: null })],
     ["the forecast", day(null, { rainMm: null })],
     ["a part of today", day({ rainMm: null }, { rainMm: 5 })],
+    ["the hours of a gap", day({ rainMm: 2 }, { rainMm: 5 }, true)],
+    ["a day that is only a gap", day(null, null, true)],
   ])(
     "labels an unknown amount in %s with a question mark",
     (_name, unknown) => {
@@ -125,14 +129,27 @@ describe("createPanel", () => {
     expect(rain.hasEstimates).toBe(false);
   });
 
-  it("does not explain the mark of an estimate that an unknown forecast hides", () => {
-    const today = day({ snowCm: 5 }, { snowCm: null });
+  it("draws what is known around a gap", () => {
+    const today = day({ rainMm: 2 }, { rainMm: 5 }, true);
 
-    const panel = createPanel("snow", [today], SNOW, null);
+    const bar = firstBar(createPanel("rain", [today], WATER, null).bars);
 
-    expect(firstBar(panel.bars).label).toBe("?");
-    expect(panel.hasEstimates).toBe(false);
+    expect(bar.observedPercent).toBeCloseTo(20);
+    expect(bar.expectedPercent).toBeCloseTo(50);
   });
+
+  it.each([
+    ["an unknown forecast", day({ snowCm: 5 }, { snowCm: null })],
+    ["a gap", day({ snowCm: 5 }, { snowCm: 5 }, true)],
+  ])(
+    "does not explain the mark of an estimate that %s hides",
+    (_name, today) => {
+      const panel = createPanel("snow", [today], SNOW, null);
+
+      expect(firstBar(panel.bars).label).toBe("?");
+      expect(panel.hasEstimates).toBe(false);
+    },
+  );
 
   it("finds the largest bar, which keeps its label on a narrow card", () => {
     const days = [

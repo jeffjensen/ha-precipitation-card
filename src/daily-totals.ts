@@ -2,7 +2,13 @@
  * Calculates the precipitation of each day from the readings: what fell until
  * the observations end, and what the forecast adds after that.
  */
-import { type CalendarDate, addDays, startOfDay } from "./calendar";
+import {
+  type CalendarDate,
+  addDays,
+  localDate,
+  startOfDay,
+  startOfHour,
+} from "./calendar";
 import type {
   Amounts,
   DayPrecipitation,
@@ -17,6 +23,9 @@ import {
 } from "./rain-snow-split";
 
 const HOUR_MS = 3_600_000;
+
+/** A card that works gets the observations of an hour before this. */
+const LONGEST_WAIT_MS = 2 * HOUR_MS;
 
 /** How many days to calculate before and after today. */
 export interface DayRange {
@@ -125,9 +134,21 @@ function useSnowReport(
   return { ...report, rainMm };
 }
 
+/**
+ * Returns the moment from which the forecast counts. That is the end of the
+ * observations, because the newest ones arrive with the next answer. But the
+ * forecast does not tell what fell, so it no longer counts for an hour that is
+ * over for longer than the wait for its observations.
+ */
+export function startOfForecast({ observedUntil }: Readings, now: Date): Date {
+  const oldestMs = startOfHour(now).getTime() - LONGEST_WAIT_MS;
+  return new Date(Math.max(observedUntil.getTime(), oldestMs));
+}
+
 function calculateDay(
   date: CalendarDate,
   readings: Readings,
+  forecastFrom: number,
   coldestRainC: number,
 ): DayPrecipitation {
   const { timeZone } = readings;
@@ -135,7 +156,9 @@ function calculateDay(
   const end = startOfDay(addDays(date, 1), timeZone).getTime();
   const observedUntil = readings.observedUntil.getTime();
   const past: Period = { start, end: Math.min(end, observedUntil) };
-  const future: Period = { start: Math.max(start, observedUntil), end };
+  const future: Period = { start: Math.max(start, forecastFrom), end };
+  const gapStart = Math.max(start, observedUntil);
+  const gapEnd = Math.min(end, forecastFrom);
 
   let observed: Amounts | null = null;
   if (past.end > past.start) {
@@ -161,26 +184,28 @@ function calculateDay(
     expected = estimateAmounts(weather, weather.waterMm);
   }
 
-  return { date, observed, expected };
+  return { date, observed, expected, hasGap: gapEnd > gapStart };
 }
 
 /**
  * Calculates every day of a range, from the oldest to the last.
  *
- * @param today the date at the location
+ * @param now the present, which decides what is today at the location
  * @param coldestRainC the coldest hour that can have rain, for the days on
  *   which a station reports less snow than the water would make
  */
 export function dailyPrecipitation(
   readings: Readings,
-  today: CalendarDate,
+  now: Date,
   range: DayRange,
   coldestRainC: number,
 ): DayPrecipitation[] {
   const count = range.daysBack + 1 + range.daysAhead;
+  const today = localDate(now, readings.timeZone);
   const first = addDays(today, -range.daysBack);
+  const forecastFrom = startOfForecast(readings, now).getTime();
   return Array.from({ length: count }, (_, index) => {
     const date = addDays(first, index);
-    return calculateDay(date, readings, coldestRainC);
+    return calculateDay(date, readings, forecastFrom, coldestRainC);
   });
 }
