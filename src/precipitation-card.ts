@@ -32,11 +32,13 @@ import { WeatherController } from "./weather-controller";
 import type { WeatherFeeds } from "./weather-feed";
 import type { Weather } from "./weather-loader";
 
-/** The heights in a masonry view, in rows of about 50 pixels. */
+/**
+ * The heights in a masonry view, in rows of about 50 pixels. The location is
+ * less than half a row high, so it does not count.
+ */
 const ROWS_OF_TITLE = 1;
-const ROWS_OF_LOCATION = 1;
 const ROWS_OF_DETAILS = 2;
-const ROWS_OF_CREDITS = 1;
+const ROWS_OF_CREDITS = 2;
 const ROWS_OF_SNOW = 3;
 const ROWS_OF_RAIN = 3;
 const ROWS_OF_WATERING = 2;
@@ -248,19 +250,17 @@ export class PrecipitationCard extends LitElement {
   getCardSize(): number {
     const {
       title = DEFAULT_TITLE,
-      showLocation = true,
       showSnow = true,
       showRain = true,
       showWatering = true,
     } = this.options ?? {};
     const titleRows = title === null ? 0 : ROWS_OF_TITLE;
-    const locationRows = showLocation ? ROWS_OF_LOCATION : 0;
     const snowRows = showSnow ? ROWS_OF_SNOW : 0;
     const rainRows = showRain ? ROWS_OF_RAIN : 0;
     const wateringRows = showWatering ? ROWS_OF_WATERING : 0;
     const ownRows = ROWS_OF_DETAILS + ROWS_OF_CREDITS;
     const chartRows = snowRows + rainRows;
-    return titleRows + locationRows + chartRows + wateringRows + ownRows;
+    return titleRows + chartRows + wateringRows + ownRows;
   }
 
   getGridOptions(): GridOptions {

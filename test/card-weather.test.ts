@@ -89,6 +89,8 @@ function textOf(card: PrecipitationCard, selector: string): string | null {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: SAMPLE_NOW });
+  // The card writes the time of the last update in the time zone of the browser.
+  vi.stubEnv("TZ", "America/Detroit");
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   loadModel.mockReset();
   loadModel.mockResolvedValue({
@@ -103,6 +105,7 @@ afterEach(() => {
   PrecipitationCard.feeds = null;
   localStorage.clear();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -190,8 +193,7 @@ describe("The weather of the card", () => {
     expect(card.shadowRoot?.querySelector(".credits")).toBeNull();
   });
 
-  it("tells why it has no newer weather, and how old the weather is", async () => {
-    vi.stubEnv("TZ", "America/Detroit");
+  it("tells why it has no newer weather", async () => {
     const card = await showCard();
     expect(card.shadowRoot?.querySelector(".notice")).toBeNull();
     loadModel.mockRejectedValue(new RequestError("An error", 503));
@@ -200,25 +202,44 @@ describe("The weather of the card", () => {
     await card.updateComplete;
 
     expect(textOf(card, ".notice")).toBe(
-      "Could not load new weather: Open-Meteo answered with the error 503. " +
-        "This weather is from Dec 25, 2026, 2:00 PM.",
+      "Could not load new weather: Open-Meteo answered with the error 503.",
     );
     expect(card.shadowRoot?.querySelectorAll(".day")).toHaveLength(18);
+  });
+
+  it("tells when the card loaded it", async () => {
+    const card = await showCard();
+    expect(textOf(card, ".as-of")).toBe("As of Dec 25, 2026, 2:00 PM");
+
+    // The next answer comes 15 minutes later, and then none.
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    await card.updateComplete;
+    expect(textOf(card, ".as-of")).toMatch(/2:1\d PM$/);
+    const time = textOf(card, ".as-of");
+    loadModel.mockRejectedValue(new RequestError("An error", 503));
+    await vi.advanceTimersByTimeAsync(3 * 3_600_000);
+    await card.updateComplete;
+    expect(card.shadowRoot?.querySelector(".notice")).not.toBeNull();
+    expect(textOf(card, ".as-of")).toBe(time);
+  });
+
+  it("writes that time as the profile of the user says", async () => {
+    const card = await showCard();
 
     // 14:00 here is 12:00 at the server in Denver.
     card.hass = createHass(MARQUETTE, { time_format: "24" });
     await card.updateComplete;
-    expect(textOf(card, ".notice")).toContain("Dec 25, 2026, 14:00.");
+    expect(textOf(card, ".as-of")).toContain("Dec 25, 2026, 14:00");
     card.hass = createHass(MARQUETTE, {
       time_format: "24",
       time_zone: "server",
     });
     await card.updateComplete;
-    expect(textOf(card, ".notice")).toContain("Dec 25, 2026, 12:00.");
+    expect(textOf(card, ".as-of")).toContain("Dec 25, 2026, 12:00");
     const { config, locale } = card.hass;
     card.hass = { config: { ...config, time_zone: "Europe/London" }, locale };
     await card.updateComplete;
-    expect(textOf(card, ".notice")).toContain("Dec 25, 2026, 19:00.");
+    expect(textOf(card, ".as-of")).toContain("Dec 25, 2026, 19:00");
   });
 
   it("does not come from the earlier place after a move", async () => {

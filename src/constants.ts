@@ -133,8 +133,8 @@ export const TEXT = {
     `Could not load the weather: ${cause} The card tries again every 10 ` +
     "minutes.",
   weatherDataBy: "Weather data by",
-  outdated: (cause: string, time: string) =>
-    `Could not load new weather: ${cause} This weather is from ${time}.`,
+  asOf: (time: string) => `As of ${time}`,
+  outdated: (cause: string) => `Could not load new weather: ${cause}`,
   lessExact: (services: string) =>
     `No answer from ${services}, so some amounts can be less exact.`,
   latitude: (degrees: string, isNorth: boolean) =>
