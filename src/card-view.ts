@@ -9,6 +9,7 @@ import { dailyPrecipitation, startOfForecast } from "./daily-totals";
 import { type DayDescription, DayDescriber } from "./day-description";
 import type { HomeAssistant } from "./home-assistant";
 import type { Readings } from "./precipitation";
+import { writeHour } from "./time-format";
 import { AmountFormat, MM_PER_INCH, type Units, resolveUnits } from "./units";
 import {
   COMING_DAYS_AFTER_TODAY,
@@ -77,8 +78,9 @@ export function createCardView(
   hass: HomeAssistant,
   now: Date,
 ): CardView {
-  const today = localDate(now, readings.timeZone);
   const { locale } = hass;
+  const { timeZone } = readings;
+  const today = localDate(now, timeZone);
   const homeAssistantUnit = hass.config.unit_system.accumulated_precipitation;
   const units = resolveUnits(options.units, homeAssistantUnit);
   const snowFormat = new AmountFormat("snow", units, locale);
@@ -102,12 +104,17 @@ export function createCardView(
   // Someone who turned one kind off does not want to see it in the other one.
   const showsEquivalents =
     options.showEquivalents && options.showSnow && options.showRain;
+  const forecastFrom = startOfForecast(readings, now);
   const describer = new DayDescriber(
     today,
     locale,
     snowFormat,
     waterFormat,
     showsEquivalents,
+    {
+      observedUntil: writeHour(readings.observedUntil, timeZone, hass),
+      forecastFrom: writeHour(forecastFrom, timeZone, hass),
+    },
   );
   const weekdays = new Intl.DateTimeFormat(locale.language, {
     weekday: "narrow",
@@ -121,7 +128,7 @@ export function createCardView(
 
   return {
     today,
-    forecastFrom: startOfForecast(readings, now),
+    forecastFrom,
     days: days.map((day) => ({
       date: day.date,
       weekday: weekdays.format(new Date(day.date)),

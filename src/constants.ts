@@ -166,7 +166,7 @@ export const TEXT = {
   thenUnknown: "then unknown",
   measured: (amount: string) => `${amount} (measured)`,
   estimated: (amount: string) => `${amount} (estimated)`,
-  soFar: (amount: string) => `${amount} so far`,
+  until: (amount: string, hour: string) => `${amount} until ${hour}`,
   forecast: (amount: string) => `${amount} forecast`,
   lastDays: "Last 7 days",
   nextDays: "Next 3 days",
