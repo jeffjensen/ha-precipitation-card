@@ -23,6 +23,7 @@ export const DOCUMENTATION_URL =
 export const OPTION = {
   title: "title",
   showTitle: "show_title",
+  showLocation: "show_location",
   location: "location",
   daysBack: "days_back",
   daysAhead: "days_ahead",
@@ -60,6 +61,7 @@ export const EDITOR_TEXT = {
   labels: {
     [OPTION.showTitle]: "Show the title",
     [OPTION.title]: "Title",
+    [OPTION.showLocation]: "Show the location",
     location_section: "Location",
     [OPTION.location]: "Location",
     [OPTION.daysBack]: "Days before today",
@@ -79,6 +81,9 @@ export const EDITOR_TEXT = {
     [OPTION.coldestRain]: "Coldest temperature for rain",
   },
   helpers: {
+    [OPTION.showLocation]:
+      "The nearest town in the United States. Elsewhere, the name of the home " +
+      "in Home Assistant, or the coordinates of another location.",
     location_section:
       "The card uses the home location of Home Assistant until another one is " +
       "set here. To use the home location again, clear the latitude and " +
@@ -126,6 +131,10 @@ export const TEXT = {
     `Could not load new weather: ${cause} This weather is from ${time}.`,
   lessExact: (services: string) =>
     `No answer from ${services}, so some amounts can be less exact.`,
+  latitude: (degrees: string, isNorth: boolean) =>
+    `${degrees}° ${isNorth ? "N" : "S"}`,
+  longitude: (degrees: string, isEast: boolean) =>
+    `${degrees}° ${isEast ? "E" : "W"}`,
   snow: "Snow",
   rain: "Rain",
   unknownLabel: "?",

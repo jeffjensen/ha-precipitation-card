@@ -25,6 +25,7 @@ import type {
   GridOptions,
   HomeAssistant,
 } from "./home-assistant";
+import { describePlace } from "./place-name";
 import type { WateringSummary } from "./watering-summary";
 import { WeatherController } from "./weather-controller";
 import type { WeatherFeeds } from "./weather-feed";
@@ -32,6 +33,7 @@ import type { Weather } from "./weather-loader";
 
 /** The heights in a masonry view, in rows of about 50 pixels. */
 const ROWS_OF_TITLE = 1;
+const ROWS_OF_LOCATION = 1;
 const ROWS_OF_DETAILS = 2;
 const ROWS_OF_CREDITS = 1;
 const ROWS_OF_SNOW = 3;
@@ -49,6 +51,7 @@ function hasNewSettings(
   return (
     value?.config.latitude !== old?.config.latitude ||
     value?.config.longitude !== old?.config.longitude ||
+    value?.config.location_name !== old?.config.location_name ||
     value?.config.unit_system.accumulated_precipitation !==
       old?.config.unit_system.accumulated_precipitation ||
     value?.locale.language !== old?.locale.language ||
@@ -78,6 +81,21 @@ export class PrecipitationCard extends LitElement {
     chartStyles,
     creditsStyles,
     css`
+      .place {
+        margin-bottom: 12px;
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--secondary-text-color);
+      }
+
+      /*
+       * Home Assistant leaves 24 pixels below a title, and this line needs only 4.
+       * The margin includes that of the card-content, because the two collapse.
+       */
+      .place.below-title {
+        margin-top: -20px;
+      }
+
       .readouts,
       .watering {
         margin-top: 12px;
@@ -229,16 +247,19 @@ export class PrecipitationCard extends LitElement {
   getCardSize(): number {
     const {
       title = DEFAULT_TITLE,
+      showLocation = true,
       showSnow = true,
       showRain = true,
       showWatering = true,
     } = this.options ?? {};
     const titleRows = title === null ? 0 : ROWS_OF_TITLE;
+    const locationRows = showLocation ? ROWS_OF_LOCATION : 0;
     const snowRows = showSnow ? ROWS_OF_SNOW : 0;
     const rainRows = showRain ? ROWS_OF_RAIN : 0;
     const wateringRows = showWatering ? ROWS_OF_WATERING : 0;
     const ownRows = ROWS_OF_DETAILS + ROWS_OF_CREDITS;
-    return titleRows + ownRows + snowRows + rainRows + wateringRows;
+    const chartRows = snowRows + rainRows;
+    return titleRows + locationRows + chartRows + wateringRows + ownRows;
   }
 
   getGridOptions(): GridOptions {
@@ -282,11 +303,28 @@ export class PrecipitationCard extends LitElement {
     return html`
       <ha-card header=${this.options?.title ?? nothing}>
         <div class="card-content">
+          ${this.#renderPlace()}
           ${this.#view ? this.#renderView(this.#view) : this.#writeStatus()}
           ${this.#renderCredits()}
         </div>
       </ha-card>
     `;
+  }
+
+  /**
+   * The name of the town arrives with the weather. Until then, the card names
+   * no place, so that the name does not change while the user reads it.
+   */
+  #renderPlace() {
+    const { hass, options, weather, loadFailure } = this;
+    const isLoading = weather === null && loadFailure === null;
+    if (!hass || !options?.showLocation || isLoading) {
+      return nothing;
+    }
+    const place = describePlace(weather?.town ?? null, options.location, hass);
+    const position = options.title === null ? "" : "below-title";
+    // Without its own direction, a right-to-left page mixes up coordinates.
+    return html`<div class="place ${position}"><bdi>${place}</bdi></div>`;
   }
 
   #writeStatus(): string {

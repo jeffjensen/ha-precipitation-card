@@ -11,7 +11,10 @@ import { RADAR_TIME_ZONE, loadRadarWater } from "./sources/iowa-state";
 import { type ModelWeather, loadModelWeather } from "./sources/open-meteo";
 import { loadSnowReports } from "./sources/snow-stations";
 import { isInLower48, isInUnitedStates } from "./sources/us-time-zones";
-import { loadOfficialForecast } from "./sources/weather-service";
+import {
+  type OfficialForecast,
+  loadOfficialForecast,
+} from "./sources/weather-service";
 
 const HOUR_MS = 3_600_000;
 
@@ -27,9 +30,7 @@ type DailyAmounts = ReadonlyMap<CalendarDate, number>;
 export interface WeatherSources {
   /** The whole time, for any place. The card shows nothing without it. */
   readonly loadModel: (place: Coordinates) => Promise<ModelWeather>;
-  readonly loadForecast: (
-    place: Coordinates,
-  ) => Promise<readonly HourlyWeather[]>;
+  readonly loadForecast: (place: Coordinates) => Promise<OfficialForecast>;
   readonly loadPastWater: (
     place: Coordinates,
     now: Date,
@@ -56,6 +57,8 @@ export interface Weather {
   readonly sources: readonly SourceId[];
   /** The services that cover the place, but did not give their data. */
   readonly failedSources: readonly SourceId[];
+  /** The nearest town, or `null` when no service named one. */
+  readonly town: string | null;
 }
 
 function hourOf(moment: Date): Date {
@@ -98,6 +101,7 @@ function completeDays({ readings }: Weather): DailyAmounts {
 }
 
 interface LoadedParts {
+  readonly town: string | null;
   readonly forecastHours: readonly HourlyWeather[];
   readonly waterMm: DailyAmounts;
   readonly snowCm: DailyAmounts;
@@ -105,7 +109,7 @@ interface LoadedParts {
 
 function combine(
   { timeZone, hours }: ModelWeather,
-  { forecastHours, waterMm, snowCm }: LoadedParts,
+  { town, forecastHours, waterMm, snowCm }: LoadedParts,
   now: Date,
   failedSources: readonly SourceId[],
 ): Weather {
@@ -138,6 +142,7 @@ function combine(
     },
     sources,
     failedSources: [...failedSources],
+    town,
   };
 }
 
@@ -193,7 +198,7 @@ export class WeatherLoader {
     const snowRequest = attempt("acis", needsSnowReports, () =>
       this.#sources.loadSnowReports(place, now),
     );
-    const [forecastHours, waterMm] = await Promise.all([
+    const [forecast, waterMm] = await Promise.all([
       attempt("weatherService", needsForecast, () =>
         this.#sources.loadForecast(place),
       ),
@@ -204,7 +209,8 @@ export class WeatherLoader {
 
     const previousSnowCm = previous?.readings.measuredSnowCm ?? new Map();
     const parts = {
-      forecastHours: forecastHours ?? [],
+      town: forecast?.town ?? previous?.town ?? null,
+      forecastHours: forecast?.hours ?? [],
       waterMm: waterMm ?? (previous ? completeDays(previous) : new Map()),
       snowCm: previousSnowCm,
     };

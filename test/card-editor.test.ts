@@ -57,7 +57,7 @@ describe("createConfigForm", () => {
       value === undefined ? [] : [[name, value]],
     );
 
-    expect(defaults).toHaveLength(8);
+    expect(defaults).toHaveLength(9);
     expect(
       parseConfig({ type: TYPE, ...Object.fromEntries(defaults) }),
     ).toEqual(parseConfig({ type: TYPE }));
@@ -99,6 +99,7 @@ describe("createConfigForm", () => {
 
     expect(switches.map((field) => form.computeLabel(field))).toEqual([
       "Show the title",
+      "Show the location",
       "Show snow",
       "Show rain",
       "Show snow as rain, and rain as snow",

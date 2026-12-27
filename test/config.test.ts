@@ -12,6 +12,7 @@ describe("parseConfig", () => {
   it("needs no options", () => {
     expect(parseConfig({ type: TYPE })).toEqual({
       title: "Precipitation",
+      showLocation: true,
       location: null,
       daysBack: 10,
       daysAhead: 7,
@@ -31,6 +32,7 @@ describe("parseConfig", () => {
       type: TYPE,
       title: "Snow at the airport",
       show_title: true,
+      show_location: false,
       location: { latitude: 46.53, longitude: -87.55 },
       days_back: 3,
       days_ahead: 0,
@@ -50,6 +52,7 @@ describe("parseConfig", () => {
 
     expect(config).toEqual({
       title: "Snow at the airport",
+      showLocation: false,
       location: { latitude: 46.53, longitude: -87.55 },
       daysBack: 3,
       daysAhead: 0,

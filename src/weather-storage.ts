@@ -5,8 +5,10 @@
 import type { HourlyWeather, Readings } from "./precipitation";
 import type { Weather } from "./weather-loader";
 
+const KEY_FAMILY = "ha-precipitation-card:weather:";
+
 /** The number changes with the form of the data, so that no card misreads it. */
-const KEY_PREFIX = "ha-precipitation-card:weather:1:";
+const KEY_PREFIX = `${KEY_FAMILY}2:`;
 
 /** The weather of a place that no card shows any more is of no use. */
 const MAX_AGE_MS = 7 * 24 * 3_600_000;
@@ -65,6 +67,7 @@ function unpack(stored: StoredWeather): Weather {
     readings,
     sources: stored.sources,
     failedSources: stored.failedSources,
+    town: stored.town,
   };
 }
 
@@ -115,15 +118,16 @@ export class WeatherStorage {
       storage.key(index),
     );
     for (const key of keys) {
-      if (key?.startsWith(KEY_PREFIX) && !this.#isUsable(storage, key)) {
+      if (key?.startsWith(KEY_FAMILY) && !this.#isUsable(storage, key)) {
         storage.removeItem(key);
       }
     }
   }
 
   #isUsable(storage: Storage, key: string): boolean {
+    const isCurrentForm = key.startsWith(KEY_PREFIX);
     try {
-      return this.#readRecent(storage, key) !== null;
+      return isCurrentForm && this.#readRecent(storage, key) !== null;
     } catch {
       return false;
     }

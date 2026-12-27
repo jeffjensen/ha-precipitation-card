@@ -51,10 +51,13 @@ function createSources(timeZone = "America/New_York") {
       Promise.resolve({ timeZone, hours: MODEL_HOURS }),
     ),
     loadForecast: vi.fn<WeatherSources["loadForecast"]>(() =>
-      Promise.resolve([
-        hour("2026-12-26T16:00:00Z", 20, null),
-        hour("2026-12-26T17:00:00Z", null, 9),
-      ]),
+      Promise.resolve({
+        town: "Cheektowaga, NY",
+        hours: [
+          hour("2026-12-26T16:00:00Z", 20, null),
+          hour("2026-12-26T17:00:00Z", null, 9),
+        ],
+      }),
     ),
     loadPastWater: vi.fn<WeatherSources["loadPastWater"]>(() =>
       Promise.resolve(WATER),
@@ -138,13 +141,14 @@ describe("WeatherLoader in the lower 48 states", () => {
       },
       sources: ["openMeteo", "weatherService", "iowaState", "acis", "cocorahs"],
       failedSources: [],
+      town: "Cheektowaga, NY",
     });
   });
 
   it("uses the temperature of the official forecast", async () => {
     const official = hour("2026-12-26T17:00:00Z", 30, 9);
     const sources = createSources();
-    sources.loadForecast.mockResolvedValue([official]);
+    sources.loadForecast.mockResolvedValue({ town: null, hours: [official] });
 
     const { readings } = await loadLast(sources);
 
@@ -205,7 +209,7 @@ describe("WeatherLoader in the lower 48 states", () => {
 
   it("names only the services that gave data", async () => {
     const sources = createSources();
-    sources.loadForecast.mockResolvedValue([]);
+    sources.loadForecast.mockResolvedValue({ town: null, hours: [] });
     sources.loadPastWater.mockResolvedValue(new Map());
     sources.loadSnowReports.mockResolvedValue(new Map());
 
@@ -213,6 +217,34 @@ describe("WeatherLoader in the lower 48 states", () => {
 
     expect(weather.sources).toEqual(["openMeteo"]);
     expect(weather.failedSources).toEqual([]);
+  });
+});
+
+describe("WeatherLoader and the town", () => {
+  it("knows the town from the first update", async () => {
+    const updates = await loadAll(createSources());
+
+    expect(updates.map(({ town }) => town)).toEqual([
+      "Cheektowaga, NY",
+      "Cheektowaga, NY",
+    ]);
+  });
+
+  it("keeps the town when the Weather Service fails later", async () => {
+    const previous = await loadLast(createSources());
+    const sources = createSources();
+    sources.loadForecast.mockImplementation(fails);
+
+    expect((await loadLast(sources, previous)).town).toBe("Cheektowaga, NY");
+    expect((await loadLast(sources)).town).toBeNull();
+  });
+
+  it("does not ask for the town when the user turned the service off", async () => {
+    const sources = createSources();
+    const choices: SourceChoices = { ...AUTOMATIC, forecast: "open_meteo" };
+
+    expect((await loadLast(sources, null, choices)).town).toBeNull();
+    expect(sources.loadForecast).not.toHaveBeenCalled();
   });
 });
 

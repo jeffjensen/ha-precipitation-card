@@ -21,6 +21,10 @@ The browser asks them directly, and none of them needs an account or a key.
 |https://www.weather.gov/[National Weather Service] for the next 3 to 8 days, then Open-Meteo
 |Open-Meteo
 
+|Name of the nearest town
+|National Weather Service
+|None
+
 |Temperature and time zone
 |https://open-meteo.com/[Open-Meteo]
 |Open-Meteo
@@ -32,6 +36,9 @@ A place outside the United States is therefore never sent to the services of the
 When a service of the United States does not answer, the card says so, and tries again after 10 minutes.
 Until then, it keeps the earlier amounts of the days that are over, and uses Open-Meteo for the rest.
 Without Open-Meteo, the card shows its last weather, the time of it, and why it could not load a newer one.
+
+The name of the town comes with the forecast, so the card asks no other service for it.
+Without a town, the card shows the name of the home in Home Assistant, or the coordinates of another place.
 
 == Choose the services
 

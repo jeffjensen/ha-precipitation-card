@@ -24,6 +24,13 @@ const HOURS_PER_DAY = 24;
 /** A duration of whole days and hours, such as `P1DT6H`. */
 const DURATION = /^P(?:(\d+)D)?(?:T(\d+)H)?$/;
 
+export interface OfficialForecast {
+  /** The nearest town, such as `Buffalo, NY`, or `null`. */
+  readonly town: string | null;
+  /** The hours for which the service forecasts an amount of water. */
+  readonly hours: readonly HourlyWeather[];
+}
+
 /** One value of the forecast, which holds for one or more hours. */
 interface ForecastValue {
   readonly startMs: number;
@@ -62,11 +69,21 @@ function hoursOf({ startMs, hours }: ForecastValue): number[] {
   return Array.from({ length: hours }, (_, index) => startMs + index * HOUR_MS);
 }
 
-/** Returns the hours for which the service forecasts an amount of water. */
+/** The forecast is good without the name of a town, so nothing fails here. */
+function readTown(office: JsonObject): string | null {
+  try {
+    const nearest = readObject(office, "relativeLocation");
+    const town = readObject(nearest, "properties");
+    return `${readString(town, "city")}, ${readString(town, "state")}`;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadOfficialForecast({
   latitude,
   longitude,
-}: Coordinates): Promise<HourlyWeather[]> {
+}: Coordinates): Promise<OfficialForecast> {
   const point = `${String(latitude)},${String(longitude)}`;
   const pointJson = await requestJson(
     new URL(`${ADDRESS}/${point}`),
@@ -84,7 +101,7 @@ export async function loadOfficialForecast({
       hoursOf(entry).map((time) => [time, entry.value] as const),
     ),
   );
-  return water.flatMap((entry) =>
+  const hours = water.flatMap((entry) =>
     hoursOf(entry).map((time) => ({
       start: new Date(time),
       // The value is the water of all its hours together.
@@ -92,4 +109,5 @@ export async function loadOfficialForecast({
       temperatureC: temperatureAt.get(time) ?? null,
     })),
   );
+  return { town: readTown(office), hours };
 }

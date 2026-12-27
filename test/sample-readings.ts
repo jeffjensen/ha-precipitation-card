@@ -135,5 +135,6 @@ export function createWeather(readings: Readings): Weather {
     readings,
     sources: ["openMeteo", "weatherService", "iowaState", "acis", "cocorahs"],
     failedSources: [],
+    town: "Negaunee, MI",
   };
 }

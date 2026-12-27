@@ -20,6 +20,7 @@ function write(profile: Partial<ProfileLocale>, time = TIME): string {
   const config: HomeAssistant["config"] = {
     latitude: 39.85,
     longitude: -104.66,
+    location_name: "Home",
     time_zone: "America/Denver",
     unit_system: { accumulated_precipitation: "in" },
   };

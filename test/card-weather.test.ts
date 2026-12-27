@@ -29,6 +29,7 @@ function createHass(
   return {
     config: {
       ...home,
+      location_name: "Home",
       time_zone: "America/Denver",
       unit_system: { accumulated_precipitation: "in" },
     },
@@ -179,8 +180,10 @@ describe("The weather of the card", () => {
 
     fail(new RequestError("No answer", null));
     await settle(card);
+    // One of several cards can fail, so this one tells which place it is for.
+    expect(textOf(card, ".place")).toBe("Home");
     expect(textOf(card, ".card-content")).toBe(
-      "Could not load the weather: Open-Meteo did not answer. The internet " +
+      "Home Could not load the weather: Open-Meteo did not answer. The internet " +
         "connection or the service can be down. The card tries again every " +
         "10 minutes.",
     );

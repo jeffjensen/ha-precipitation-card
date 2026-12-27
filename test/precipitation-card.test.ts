@@ -28,6 +28,7 @@ function createHass(
     config: {
       latitude: 46.53,
       longitude: -87.55,
+      location_name: "Home",
       time_zone: "America/Detroit",
       unit_system: { accumulated_precipitation: unit },
     },
@@ -176,14 +177,53 @@ describe("PrecipitationCard title", () => {
   });
 });
 
+describe("PrecipitationCard location", () => {
+  const AIRPORT = { latitude: 47.46, longitude: 8.56 };
+
+  it("names the town above the chart, with and without a title", async () => {
+    for (const options of [{}, { show_title: false }]) {
+      const card = await showCard({ options });
+
+      expect(textsOf(card, ".card-content > .place:first-child")).toEqual([
+        "Negaunee, MI",
+      ]);
+    }
+  });
+
+  it("follows the options and the name of the home", async () => {
+    const card = await showCard();
+    card.weather = { ...createWeather(SAMPLE_READINGS), town: null };
+    await card.updateComplete;
+    expect(textsOf(card, ".place")).toEqual(["Home"]);
+
+    const hass = createHass("in");
+    card.hass = { ...hass, config: { ...hass.config, location_name: "Cabin" } };
+    await card.updateComplete;
+    expect(textsOf(card, ".place")).toEqual(["Cabin"]);
+
+    const options = { location: AIRPORT };
+    card.setConfig({ ...CONFIG, ...options });
+    await card.updateComplete;
+    expect(textsOf(card, ".place")).toEqual(["47.46° N, 8.56° E"]);
+  });
+
+  it("does not show the location when the user turns it off", async () => {
+    const card = await showCard({ options: { show_location: false } });
+
+    expect(findAll(card, ".place")).toEqual([]);
+    expect(findAll(card, ".days")).toHaveLength(1);
+  });
+});
+
 describe("PrecipitationCard size", () => {
   it.each([
-    ["everything", {}, 12],
-    ["no title", { show_title: false }, 11],
-    ["no snow", { show_snow: false }, 9],
-    ["no rain", { show_rain: false }, 9],
-    ["no summary", { show_watering: false }, 10],
-    ["only rain", { show_snow: false, show_watering: false }, 7],
+    ["everything", {}, 13],
+    ["no title", { show_title: false }, 12],
+    ["no location", { show_location: false }, 12],
+    ["no snow", { show_snow: false }, 10],
+    ["no rain", { show_rain: false }, 10],
+    ["no summary", { show_watering: false }, 11],
+    ["only rain", { show_snow: false, show_watering: false }, 8],
   ])("tells the dashboard the height for %s", (_name, options, rows) => {
     const card = new PrecipitationCard();
     card.setConfig({ ...CONFIG, ...options });
@@ -194,7 +234,7 @@ describe("PrecipitationCard size", () => {
   it("has a size before the dashboard configures it", () => {
     const card = new PrecipitationCard();
 
-    expect(card.getCardSize()).toBe(12);
+    expect(card.getCardSize()).toBe(13);
     expect(card.getGridOptions()).toEqual({ columns: 12, min_columns: 6 });
   });
 });
