@@ -29,6 +29,8 @@ export interface SourceChoices {
 export interface CardOptions {
   /** `null` for a card without a title. */
   readonly title: string | null;
+  /** Whether to name the place of the weather. */
+  readonly showLocation: boolean;
   /** `null` for the home location of Home Assistant. */
   readonly location: Coordinates | null;
   readonly daysBack: number;
@@ -242,6 +244,7 @@ export function parseConfig(config: unknown): CardOptions {
 
   return {
     title: showTitle ? readTitle(config) : null,
+    showLocation: readBoolean(config, OPTION.showLocation),
     location: readLocation(config, OPTION.location),
     daysBack: readDays(config, OPTION.daysBack, DAYS_BACK),
     daysAhead: readDays(config, OPTION.daysAhead, DAYS_AHEAD),

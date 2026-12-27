@@ -179,6 +179,7 @@ export async function placeCard({
     config: {
       latitude: 46.53,
       longitude: -87.55,
+      location_name: "Home",
       time_zone: "America/Detroit",
       unit_system: { accumulated_precipitation: unit },
     },

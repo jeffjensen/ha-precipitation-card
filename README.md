@@ -57,7 +57,8 @@ The visual editor has every option. In YAML, they have these names:
 | -------------------- | ----------------------------- | ----------------- | --------------------------------------------------------------------- |
 | `title`              | A text                        | `Precipitation`   | Sets the title of the card.                                           |
 | `show_title`         | `true` or `false`             | `true`            | Shows the title.                                                      |
-| `location`           | `latitude` and `longitude`    | The home location | Shows the weather of another place.                                   |
+| `show_location`      | `true` or `false`             | `true`            | Shows the name of the location, or its coordinates.                   |
+| `location`           | `latitude` and `longitude`    | The home location | Shows the weather of another location.                                |
 | `days_back`          | 0 to 30                       | 10                | Sets the number of days before today.                                 |
 | `days_ahead`         | 0 to 14                       | 7                 | Sets the number of days of forecast after today.                      |
 | `show_snow`          | `true` or `false`             | `true`            | Shows snow. The card needs snow, rain, or both.                       |
@@ -104,6 +105,11 @@ Open-Meteo or an estimate instead.
 > The browser sends the location of the card to the services that the card asks,
 > rounded to about 1 km (0.6 miles). It is the home location of Home Assistant, unless the
 > options of the card name another location.
+
+The card shows the nearest town in the United States. Elsewhere, and with
+`forecast_source: open_meteo`, it shows the name of the home in Home Assistant,
+or the coordinates of another location. To share a picture of the card without
+the location, set `show_location` to `false`.
 
 [Where the weather comes from](https://github.com/jeffjensen/ha-precipitation-card/tree/main/docs/weather-sources.adoc) explains what each
 service is for, and how accurate it is.

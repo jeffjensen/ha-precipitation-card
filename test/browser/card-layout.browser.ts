@@ -7,7 +7,7 @@ import { userEvent } from "vitest/browser";
 
 import type { HourlyWeather, Readings } from "../../src/precipitation";
 import type { PrecipitationCard } from "../../src/precipitation-card";
-import { SAMPLE_NOW, SAMPLE_READINGS } from "../sample-readings";
+import { SAMPLE_NOW, SAMPLE_READINGS, createWeather } from "../sample-readings";
 import {
   type CardSetup,
   findAll,
@@ -69,6 +69,29 @@ function placedTexts(card: PrecipitationCard): PlacedText[] {
     texts.push(...[...range.getClientRects()].map((box) => ({ text, box })));
   }
   return texts;
+}
+
+/** Finds the left edge of a part of a text. */
+function leftOf(
+  card: PrecipitationCard,
+  selector: string,
+  part: string,
+): number {
+  const walker = document.createTreeWalker(
+    findOne(card, selector),
+    NodeFilter.SHOW_TEXT,
+  );
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const start = node.textContent?.indexOf(part) ?? -1;
+    if (start >= 0) {
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, start + part.length);
+      return range.getBoundingClientRect().left;
+    }
+  }
+  throw new Error(`The card has no text ${part} in ${selector}.`);
 }
 
 /** The box of a text has some empty space above and below the letters. */
@@ -145,16 +168,73 @@ describe("The card on a dashboard", () => {
     },
   );
 
-  it("is one row of a dashboard higher with its title", async () => {
-    const width = DESKTOP_WIDTH;
-    const titled = await placeCard({ width });
-    const untitled = await placeCard({ width, options: { show_title: false } });
-    const extraRows = titled.getCardSize() - untitled.getCardSize();
+  it.each([
+    {},
+    { show_title: false },
+    { show_location: false },
+    { show_title: false, show_location: false },
+    { show_snow: false },
+    { show_snow: false, show_watering: false },
+  ])("tells the dashboard its height with %j", async (options) => {
+    const card = await placeCard({ width: DESKTOP_WIDTH, options });
 
     // A row of a masonry view has about 50 pixels.
-    expect(extraRows).toBe(1);
-    expect(heightOf(titled) - heightOf(untitled)).toBeCloseTo(49, 0);
+    const rows = heightOf(card) / 50;
+    expect(Math.abs(rows - card.getCardSize())).toBeLessThan(0.6);
   });
+
+  it("shows the place close below the title", async () => {
+    const card = await placeCard({ width: DESKTOP_WIDTH });
+    const place = findOne(card, ".place").getBoundingClientRect();
+    const frame = findOne(card, "ha-card").getBoundingClientRect();
+
+    // The border, the space above the title, the title, and 4 pixels.
+    expect(place.top - frame.top).toBeCloseTo(1 + 20 + 28.8 + 4, 0);
+  });
+
+  it("has the usual space above the place without a title", async () => {
+    const options = { show_title: false };
+    const card = await placeCard({ width: DESKTOP_WIDTH, options });
+    const place = findOne(card, ".place").getBoundingClientRect();
+    const frame = findOne(card, "ha-card").getBoundingClientRect();
+
+    // The border, and the space around the content.
+    expect(place.top - frame.top).toBeCloseTo(1 + 16, 0);
+  });
+
+  it("writes coordinates from left to right on a right-to-left page", async () => {
+    const options = { location: { latitude: -33.95, longitude: 151.18 } };
+    const card = await placeCard({
+      width: DESKTOP_WIDTH,
+      direction: "rtl",
+      options,
+    });
+    card.weather = { ...createWeather(SAMPLE_READINGS), town: null };
+    await card.updateComplete;
+
+    const parts = ["33.95", "S", "151.18", "E"];
+    const lefts = parts.map((part) => leftOf(card, ".place", part));
+    expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
+  });
+
+  it.each(["Rancho Santa Margarita del Rio Grande, CA", null])(
+    "has room for the place on a narrow card, such as %s",
+    async (town) => {
+      const problems: string[] = [];
+      for (const direction of ["ltr", "rtl"] as const) {
+        const options = { location: { latitude: -33.95, longitude: 151.18 } };
+        const card = await placeCard({ width: 215, direction, options });
+        card.weather = { ...createWeather(SAMPLE_READINGS), town };
+        await card.updateComplete;
+        problems.push(...findLayoutProblems(card));
+
+        const texts = placedTexts(card);
+        const place = texts.find(({ text }) => text.includes(town ?? "33.95"));
+        expect(place, direction).toBeDefined();
+      }
+      expect(problems).toEqual([]);
+    },
+  );
 
   it("runs the days from right to left in a right-to-left language", async () => {
     const card = await placeCard({ width: DESKTOP_WIDTH, direction: "rtl" });

@@ -156,6 +156,7 @@ export function createConfigForm(): ConfigForm {
         visible: [isOn(OPTION.showTitle)],
         selector: { text: {} },
       },
+      createSwitch(OPTION.showLocation),
       createLocationSection(),
       createDaysField(OPTION.daysBack, DAYS_BACK),
       createDaysField(OPTION.daysAhead, DAYS_AHEAD),

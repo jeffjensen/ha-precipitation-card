@@ -6,6 +6,7 @@
 import type { Coordinates, SourceChoices } from "./config";
 import { CARD_TAG } from "./constants";
 import { describeLoadFailure } from "./load-failure";
+import { roundPlace } from "./rounded-place";
 import {
   OBSERVATION_DELAY_MS,
   type Weather,
@@ -22,9 +23,6 @@ const LONGEST_SPREAD_MS = 5 * MINUTE_MS;
 
 /** How long to wait after a service failed. */
 const RETRY_MS = 10 * MINUTE_MS;
-
-/** Two decimals are about 1 km, which is finer than the data. */
-const DECIMALS = 2;
 
 type Listener = () => void;
 
@@ -170,10 +168,6 @@ export class WeatherFeed {
   }
 }
 
-function round(degrees: number): number {
-  return Number(degrees.toFixed(DECIMALS));
-}
-
 export class WeatherFeeds {
   readonly #loader: WeatherLoader;
   readonly #storage: WeatherStorage;
@@ -191,11 +185,8 @@ export class WeatherFeeds {
    * Other choices have a feed of their own, so that a card never shows stored
    * data of a service that its user turned off.
    */
-  feedFor(
-    { latitude, longitude }: Coordinates,
-    choices: SourceChoices,
-  ): WeatherFeed {
-    const place = { latitude: round(latitude), longitude: round(longitude) };
+  feedFor(exactPlace: Coordinates, choices: SourceChoices): WeatherFeed {
+    const place = roundPlace(exactPlace);
     const { forecast, past, snow } = choices;
     const key = [place.latitude, place.longitude, forecast, past, snow].join();
     const existing = this.#feeds.get(key);

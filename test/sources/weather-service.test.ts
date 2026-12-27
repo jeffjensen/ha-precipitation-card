@@ -27,11 +27,14 @@ const TEMPERATURE = {
   values: [{ validTime: "2026-12-26T07:00:00+00:00/PT3H", value: -1.5 }],
 };
 
-function answerWith(grid: Readonly<Record<string, unknown>>) {
+function answerWith(
+  grid: Readonly<Record<string, unknown>>,
+  point: Readonly<Record<string, unknown>> = {},
+) {
   return answerRequests(({ href }) =>
     href === GRID_URL
       ? json({ properties: grid })
-      : json({ properties: { forecastGridData: GRID_URL } }),
+      : json({ properties: { forecastGridData: GRID_URL, ...point } }),
   );
 }
 
@@ -58,7 +61,9 @@ describe("loadOfficialForecast", () => {
       temperature: TEMPERATURE,
     });
 
-    await expect(loadOfficialForecast(BUFFALO)).resolves.toEqual([
+    const { hours } = await loadOfficialForecast(BUFFALO);
+
+    expect(hours).toEqual([
       {
         start: new Date("2026-12-26T08:00:00Z"),
         waterMm: 1.5,
@@ -86,7 +91,7 @@ describe("loadOfficialForecast", () => {
       temperature: TEMPERATURE,
     });
 
-    const hours = await loadOfficialForecast(BUFFALO);
+    const { hours } = await loadOfficialForecast(BUFFALO);
 
     expect(hours).toHaveLength(30);
     expect(hours.at(-1)?.start).toEqual(new Date("2026-12-27T05:00:00Z"));
@@ -98,7 +103,37 @@ describe("loadOfficialForecast", () => {
       temperature: { values: [] },
     });
 
-    await expect(loadOfficialForecast(BUFFALO)).resolves.toEqual([]);
+    const { hours } = await loadOfficialForecast(BUFFALO);
+
+    expect(hours).toEqual([]);
+  });
+
+  it("names the nearest town", async () => {
+    const town = { city: "Cheektowaga", state: "NY" };
+    answerWith(
+      { quantitativePrecipitation: WATER, temperature: TEMPERATURE },
+      { relativeLocation: { properties: town } },
+    );
+
+    await expect(loadOfficialForecast(BUFFALO)).resolves.toMatchObject({
+      town: "Cheektowaga, NY",
+    });
+  });
+
+  it.each([
+    {},
+    { relativeLocation: null },
+    { relativeLocation: { properties: { city: "Cheektowaga" } } },
+  ])("has a forecast without a town for %j", async (point) => {
+    answerWith(
+      { quantitativePrecipitation: WATER, temperature: TEMPERATURE },
+      point,
+    );
+
+    const { town, hours } = await loadOfficialForecast(BUFFALO);
+
+    expect(town).toBeNull();
+    expect(hours).toHaveLength(3);
   });
 
   it("does not use amounts in another unit", async () => {

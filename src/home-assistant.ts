@@ -112,6 +112,8 @@ export interface HomeAssistant {
     /** The location of the home. */
     readonly latitude: number;
     readonly longitude: number;
+    /** The name of the home. */
+    readonly location_name: string;
     /** The time zone of the server, such as `America/Detroit`. */
     readonly time_zone: string;
     readonly unit_system: {
