@@ -13,7 +13,7 @@ import {
   UNITS_SETTINGS,
   WATER_SOURCES,
 } from "./config";
-import { EDITOR_TEXT, OPTION } from "./constants";
+import { DEFAULT_TITLE, EDITOR_TEXT, OPTION } from "./constants";
 import type {
   ConfigForm,
   FieldCondition,
@@ -149,6 +149,13 @@ function createSourcesSection(): FormSection {
 export function createConfigForm(): ConfigForm {
   return {
     schema: [
+      createSwitch(OPTION.showTitle),
+      {
+        name: OPTION.title,
+        default: DEFAULT_TITLE,
+        visible: [isOn(OPTION.showTitle)],
+        selector: { text: {} },
+      },
       createLocationSection(),
       createDaysField(OPTION.daysBack, DAYS_BACK),
       createDaysField(OPTION.daysAhead, DAYS_AHEAD),

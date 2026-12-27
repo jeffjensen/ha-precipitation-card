@@ -11,6 +11,7 @@ const TYPE = "custom:ha-precipitation-card";
 describe("parseConfig", () => {
   it("needs no options", () => {
     expect(parseConfig({ type: TYPE })).toEqual({
+      title: "Precipitation",
       location: null,
       daysBack: 10,
       daysAhead: 7,
@@ -28,6 +29,8 @@ describe("parseConfig", () => {
   it("reads every option", () => {
     const config = parseConfig({
       type: TYPE,
+      title: "Snow at the airport",
+      show_title: true,
       location: { latitude: 46.53, longitude: -87.55 },
       days_back: 3,
       days_ahead: 0,
@@ -46,6 +49,7 @@ describe("parseConfig", () => {
     });
 
     expect(config).toEqual({
+      title: "Snow at the airport",
       location: { latitude: 46.53, longitude: -87.55 },
       daysBack: 3,
       daysAhead: 0,
@@ -58,6 +62,19 @@ describe("parseConfig", () => {
       sources: { forecast: "open_meteo", past: "open_meteo", snow: "estimate" },
       coldestRainC: -8,
     });
+  });
+
+  it.each([
+    { show_title: false },
+    { show_title: false, title: "Snow at the airport" },
+    // The editor hides the title then, so the user could not correct it.
+    { show_title: false, title: 5 },
+    { title: "" },
+    { title: " " },
+    // In YAML, this is a title with nothing after it.
+    { title: null },
+  ])("has no title with %j", (options) => {
+    expect(parseConfig({ type: TYPE, ...options }).title).toBeNull();
   });
 
   it("does not check a target that the card does not show", () => {
@@ -194,6 +211,8 @@ describe("parseConfig", () => {
       { weekly_target: 1, weekly_target_unit: "cm" },
       "weekly_target_unit must be one of: in, mm.",
     ],
+    [{ title: 5 }, "title must be a text."],
+    [{ show_title: "no" }, "show_title must be true or false."],
     [{ weekly_target: 1 }, "weekly_target needs weekly_target_unit: in or mm."],
     [{ coldest_rain: 23 }, "coldest_rain needs coldest_rain_unit: F or C."],
     [

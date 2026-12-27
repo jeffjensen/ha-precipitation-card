@@ -145,6 +145,17 @@ describe("The card on a dashboard", () => {
     },
   );
 
+  it("is one row of a dashboard higher with its title", async () => {
+    const width = DESKTOP_WIDTH;
+    const titled = await placeCard({ width });
+    const untitled = await placeCard({ width, options: { show_title: false } });
+    const extraRows = titled.getCardSize() - untitled.getCardSize();
+
+    // A row of a masonry view has about 50 pixels.
+    expect(extraRows).toBe(1);
+    expect(heightOf(titled) - heightOf(untitled)).toBeCloseTo(49, 0);
+  });
+
   it("runs the days from right to left in a right-to-left language", async () => {
     const card = await placeCard({ width: DESKTOP_WIDTH, direction: "rtl" });
     const days = findAll(card, ".day").map((day) =>

@@ -55,6 +55,8 @@ The visual editor has every option. In YAML, they have these names:
 
 | Option               | Values                        | Default           | What it does                                                          |
 | -------------------- | ----------------------------- | ----------------- | --------------------------------------------------------------------- |
+| `title`              | A text                        | `Precipitation`   | Sets the title of the card.                                           |
+| `show_title`         | `true` or `false`             | `true`            | Shows the title.                                                      |
 | `location`           | `latitude` and `longitude`    | The home location | Shows the weather of another place.                                   |
 | `days_back`          | 0 to 30                       | 10                | Sets the number of days before today.                                 |
 | `days_ahead`         | 0 to 14                       | 7                 | Sets the number of days of forecast after today.                      |
@@ -76,6 +78,7 @@ Buffalo, New York, with a higher weekly target:
 
 ```yaml
 type: custom:ha-precipitation-card
+title: Snow and rain in Buffalo
 location:
   latitude: 42.94
   longitude: -78.73

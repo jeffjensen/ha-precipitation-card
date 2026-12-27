@@ -25,6 +25,7 @@ export interface CustomCardEntry {
 
 /** The element that edits one option. Each has its own settings. */
 export type FormSelector =
+  | { readonly text: Readonly<Record<string, never>> }
   | { readonly boolean: Readonly<Record<string, never>> }
   | { readonly location: Readonly<Record<string, never>> }
   | {
@@ -65,7 +66,7 @@ export interface FormField {
   readonly name: string;
   readonly selector: FormSelector;
   /** The value to show for an option that the configuration does not have. */
-  readonly default?: boolean | number;
+  readonly default?: boolean | number | string;
   /** The form shows the field only when every condition holds. */
   readonly visible?: readonly FormCondition[];
 }
