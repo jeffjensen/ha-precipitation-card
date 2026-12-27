@@ -21,7 +21,10 @@ export interface HourlyWeather {
 export interface Readings {
   /** The time zone of the location, which decides when each day begins. */
   readonly timeZone: string;
-  /** The end of the observations. The forecast counts from here. */
+  /**
+   * The end of the observations. The forecast counts from here, until the
+   * readings are too old for that.
+   */
   readonly observedUntil: Date;
   /** Each hour appears only once. */
   readonly observedHours: readonly HourlyWeather[];
@@ -53,8 +56,13 @@ export interface Amounts {
 /** One day of the chart. */
 export interface DayPrecipitation {
   readonly date: CalendarDate;
-  /** What fell, or `null` when no part of the day is over. */
+  /** What fell, or `null` when the observations end before the day. */
   readonly observed: Amounts | null;
   /** What the forecast adds, or `null` when the whole day is over. */
   readonly expected: Amounts | null;
+  /**
+   * Whether the day has hours between both parts. They are over, but the
+   * readings are too old to tell what fell, so the day is unknown.
+   */
+  readonly hasGap: boolean;
 }

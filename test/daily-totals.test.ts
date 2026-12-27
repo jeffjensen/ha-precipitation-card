@@ -55,10 +55,10 @@ const UNKNOWN = {
 };
 
 /** Calculates a single day. */
-function calculateDay(date: string, readings: Partial<Readings>) {
+function calculateDay(date: string, readings: Partial<Readings>, now = NOW) {
   const [yesterday, today, tomorrow] = dailyPrecipitation(
     { ...EMPTY, ...readings },
-    TODAY,
+    now,
     { daysBack: 1, daysAhead: 1 },
     COLDEST_RAIN_C,
   );
@@ -74,7 +74,7 @@ describe("dailyPrecipitation", () => {
   it("returns the past days, today, and the days ahead in order", () => {
     const days = dailyPrecipitation(
       EMPTY,
-      TODAY,
+      NOW,
       {
         daysBack: 2,
         daysAhead: 1,
@@ -433,16 +433,95 @@ describe("dailyPrecipitation", () => {
     expect(day.observed?.waterMm).toBeCloseTo(65 / 3600);
   });
 
-  it("fills the end of yesterday from the forecast until reports arrive", () => {
+  describe("when the observations end some time ago", () => {
     const weather = { waterMm: 1, temperatureC: WARM };
-    const day = calculateDay(YESTERDAY, {
-      observedUntil: new Date("2026-12-25T03:00:00Z"),
-      observedHours: hoursFrom("2026-12-24T05:00:00Z", 22, weather),
-      forecastHours: hoursFrom("2026-12-25T03:00:00Z", 26, weather),
+
+    /** Two days with 1 mm in each hour, of which some are observed. */
+    function readUntil(observedUntil: string): Partial<Readings> {
+      const start = "2026-12-24T05:00:00Z";
+      const end = new Date(observedUntil);
+      const hours = hoursFrom(start, 72, weather);
+      return {
+        observedUntil: end,
+        observedHours: hours.filter((hour) => hour.start < end),
+        forecastHours: hours.filter((hour) => hour.start >= end),
+      };
+    }
+
+    it("fills the end of yesterday from the forecast after midnight", () => {
+      // 0:59 at the location, and the observations end at 23:00.
+      const now = new Date("2026-12-25T05:59:00Z");
+      const day = calculateDay(
+        YESTERDAY,
+        readUntil("2026-12-25T04:00:00Z"),
+        now,
+      );
+
+      expect(day.observed?.waterMm).toBeCloseTo(23);
+      expect(day.expected?.waterMm).toBeCloseTo(1);
+      expect(day.hasGap).toBe(false);
     });
 
-    expect(day.observed?.waterMm).toBeCloseTo(22);
-    expect(day.expected?.waterMm).toBeCloseTo(2);
+    it("counts the forecast of an hour for two hours after its end", () => {
+      const readings = readUntil("2026-12-25T17:00:00Z");
+      const lastMinute = new Date("2026-12-25T19:59:59Z");
+      const later = new Date("2026-12-25T20:00:00Z");
+
+      const before = calculateDay(TODAY, readings, lastMinute);
+      const after = calculateDay(TODAY, readings, later);
+
+      expect(before.observed?.waterMm).toBeCloseTo(12);
+      expect(before.expected?.waterMm).toBeCloseTo(12);
+      expect(before.hasGap).toBe(false);
+      expect(after.observed?.waterMm).toBeCloseTo(12);
+      expect(after.expected?.waterMm).toBeCloseTo(11);
+      expect(after.hasGap).toBe(true);
+    });
+
+    it("has a gap in yesterday after one hour of observations", () => {
+      const readings = readUntil("2026-12-24T06:00:00Z");
+
+      const yesterday = calculateDay(YESTERDAY, readings);
+      const today = calculateDay(TODAY, readings);
+      const tomorrow = calculateDay(TOMORROW, readings);
+
+      expect(yesterday.observed?.waterMm).toBeCloseTo(1);
+      expect(yesterday.expected).toBeNull();
+      expect(yesterday.hasGap).toBe(true);
+      // It is 14:00, so the forecast counts from 12:00.
+      expect(today.observed).toBeNull();
+      expect(today.expected?.waterMm).toBeCloseTo(12);
+      expect(today.hasGap).toBe(true);
+      expect(tomorrow.expected?.waterMm).toBeCloseTo(24);
+      expect(tomorrow.hasGap).toBe(false);
+    });
+
+    it("has no gap in a day before the end of the observations", () => {
+      const day = calculateDay(YESTERDAY, readUntil("2026-12-25T10:00:00Z"));
+
+      expect(day.observed?.waterMm).toBeCloseTo(24);
+      expect(day.hasGap).toBe(false);
+    });
+
+    it("knows nothing about a day that is only a gap", () => {
+      const day = calculateDay(YESTERDAY, readUntil("2026-12-24T05:00:00Z"));
+
+      expect(day).toEqual({
+        date: YESTERDAY,
+        observed: null,
+        expected: null,
+        hasGap: true,
+      });
+    });
+
+    it("has no gap when the clock of the computer is behind", () => {
+      const now = new Date("2026-12-25T10:00:00Z");
+      const day = calculateDay(TODAY, readUntil("2026-12-25T17:00:00Z"), now);
+
+      expect(day.observed?.waterMm).toBeCloseTo(12);
+      expect(day.expected?.waterMm).toBeCloseTo(12);
+      expect(day.hasGap).toBe(false);
+    });
   });
 
   it("splits the forecast of a coming day", () => {
@@ -479,22 +558,26 @@ describe("dailyPrecipitation", () => {
   it.each([
     ["2026-03-08", "2026-03-08T05:00:00Z", 23],
     ["2026-11-01", "2026-11-01T04:00:00Z", 25],
-  ])("needs every hour of %s, when the clock changes", (date, start, count) => {
-    const calculate = (hourCount: number) => {
-      const readings: Readings = {
-        ...EMPTY,
-        observedUntil: new Date(new Date(start).getTime() + 30 * HOUR_MS),
-        observedHours: hoursFrom(start, hourCount, {
-          waterMm: 1,
-          temperatureC: WARM,
-        }),
+  ])(
+    "needs every hour of %s, when the clock changes",
+    (_date, start, count) => {
+      const calculate = (hourCount: number) => {
+        const readings: Readings = {
+          ...EMPTY,
+          observedUntil: new Date(new Date(start).getTime() + 30 * HOUR_MS),
+          observedHours: hoursFrom(start, hourCount, {
+            waterMm: 1,
+            temperatureC: WARM,
+          }),
+        };
+        const range = { daysBack: 0, daysAhead: 0 };
+        const now = new Date(start);
+        const [day] = dailyPrecipitation(readings, now, range, COLDEST_RAIN_C);
+        return day?.observed?.waterMm;
       };
-      const range = { daysBack: 0, daysAhead: 0 };
-      const [day] = dailyPrecipitation(readings, date, range, COLDEST_RAIN_C);
-      return day?.observed?.waterMm;
-    };
 
-    expect(calculate(count)).toBeCloseTo(count);
-    expect(calculate(count - 1)).toBeNull();
-  });
+      expect(calculate(count)).toBeCloseTo(count);
+      expect(calculate(count - 1)).toBeNull();
+    },
+  );
 });

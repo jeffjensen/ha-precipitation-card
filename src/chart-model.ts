@@ -50,19 +50,19 @@ function amountOf(kind: PanelKind, amounts: Amounts): number | null {
 }
 
 function readDay(kind: PanelKind, day: DayPrecipitation): DayAmount {
-  const { observed, expected } = day;
+  const { observed, expected, hasGap } = day;
   const observedAmount = observed ? amountOf(kind, observed) : 0;
   const expectedAmount = expected ? amountOf(kind, expected) : 0;
-  // An unknown forecast makes the total unknown, and that label has no mark.
+  const isUnknown =
+    hasGap || observedAmount === null || expectedAmount === null;
+  // The label of an unknown total has no mark.
   const isEstimate =
-    kind === "snow" &&
-    observed?.snowIsMeasured === false &&
-    expectedAmount !== null;
+    kind === "snow" && observed?.snowIsMeasured === false && !isUnknown;
   return {
     observed: observedAmount ?? 0,
     expected: expectedAmount ?? 0,
-    isUnknown: observedAmount === null || expectedAmount === null,
-    isEstimated: isEstimate && observedAmount !== null && observedAmount > 0,
+    isUnknown,
+    isEstimated: isEstimate && observedAmount !== 0,
     equivalent: kind === "snow" ? snowAsRainMm(day) : rainAsSnowCm(day),
   };
 }

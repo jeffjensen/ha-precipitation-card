@@ -76,7 +76,7 @@ export class DayDescriber {
     return date === this.#today ? TEXT.today(text) : text;
   }
 
-  #snow({ observed, expected }: DayPrecipitation): string {
+  #snow(day: DayPrecipitation): string {
     const write = ({ snowCm }: Amounts) =>
       snowCm === null ? TEXT.unknown : this.#snowFormat.withUnit(snowCm);
     const label = (text: string, amounts: Amounts) => {
@@ -85,35 +85,40 @@ export class DayDescriber {
       }
       return amounts.snowCm ? TEXT.estimated(text) : text;
     };
-    return joinParts(observed, expected, write, label);
+    return joinParts(day, write, label);
   }
 
-  #rain({ observed, expected }: DayPrecipitation): string {
+  #rain(day: DayPrecipitation): string {
     const write = ({ rainMm }: Amounts) =>
       rainMm === null ? TEXT.unknown : this.#waterFormat.withUnit(rainMm);
-    return joinParts(observed, expected, write, (text) => text);
+    return joinParts(day, write, (text) => text);
   }
 }
 
 /**
- * Joins what fell and what the forecast adds.
+ * Joins what fell, what is unknown because of a gap, and what the forecast adds.
  *
  * @param write writes an amount
  * @param label adds to the text of what fell how sure it is
  */
 function joinParts(
-  observed: Amounts | null,
-  expected: Amounts | null,
+  { observed, expected, hasGap }: DayPrecipitation,
   write: (amounts: Amounts) => string,
   label: (text: string, amounts: Amounts) => string,
 ): string {
-  const forecast = expected && TEXT.forecast(write(expected));
-  if (!observed) {
-    return forecast ?? TEXT.unknown;
+  const isOver = !expected && !hasGap;
+  const parts: string[] = [];
+  if (observed) {
+    const fell = write(observed);
+    parts.push(label(isOver ? fell : TEXT.soFar(fell), observed));
+    if (hasGap) {
+      parts.push(TEXT.thenUnknown);
+    }
+  } else if (hasGap) {
+    parts.push(expected ? TEXT.soFar(TEXT.unknown) : TEXT.unknown);
   }
-  const fell = write(observed);
-  if (forecast === null) {
-    return label(fell, observed);
+  if (expected) {
+    parts.push(TEXT.forecast(write(expected)));
   }
-  return `${label(TEXT.soFar(fell), observed)}, ${forecast}`;
+  return parts.join(", ");
 }

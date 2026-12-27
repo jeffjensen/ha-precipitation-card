@@ -163,6 +163,7 @@ export const TEXT = {
   },
   today: (date: string) => `Today, ${date}`,
   unknown: "unknown",
+  thenUnknown: "then unknown",
   measured: (amount: string) => `${amount} (measured)`,
   estimated: (amount: string) => `${amount} (estimated)`,
   soFar: (amount: string) => `${amount} so far`,

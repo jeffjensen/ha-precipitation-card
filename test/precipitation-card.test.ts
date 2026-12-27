@@ -761,6 +761,47 @@ describe("PrecipitationCard updates", () => {
     expect(textsOf(card, ".day.today .day-of-month")).toEqual(["26"]);
   });
 
+  it("moves to the new day after midnight, when the user chooses a day", async () => {
+    const card = await showCard();
+
+    vi.setSystemTime(new Date("2026-12-26T05:00:00Z"));
+    findDay(card, "24").click();
+    await card.updateComplete;
+
+    expect(textsOf(card, ".readout .title")).toEqual(["Thu, Dec 24"]);
+    expect(textsOf(card, ".day.today .day-of-month")).toEqual(["26"]);
+  });
+
+  it("describes today when the user chooses a day that midnight removes", async () => {
+    const card = await showCard();
+    const oldest = card.shadowRoot?.querySelector<HTMLElement>(".day");
+
+    vi.setSystemTime(new Date("2026-12-26T05:00:00Z"));
+    oldest?.click();
+    await card.updateComplete;
+
+    expect(textsOf(card, ".readout .title")).toEqual(["Today, Sat, Dec 26"]);
+  });
+
+  it("stops counting an old forecast when time passes without weather", async () => {
+    const card = await showCard();
+    const readRain = () => textsOf(card, ".readout .rain").at(0);
+    expect(readRain()).toBe("Rain 0 in so far, 0 in forecast");
+
+    // The observations end at 14:00, and it is now 16:59 and then 17:00.
+    vi.setSystemTime(new Date("2026-12-25T21:59:59Z"));
+    card.hass = createHass("in");
+    await card.updateComplete;
+    expect(readRain()).toBe("Rain 0 in so far, 0 in forecast");
+
+    vi.setSystemTime(new Date("2026-12-25T22:00:00Z"));
+    card.hass = createHass("in");
+    await card.updateComplete;
+    expect(readRain()).toBe("Rain 0 in so far, then unknown, 0 in forecast");
+    expect(textsOf(card, ".day.today .value")).toEqual(["?", "?"]);
+    expect(textsOf(card, ".fact").at(0)).toBe("Last 7 days at least 0.95 in");
+  });
+
   it("forgets the chosen day when the options no longer show it", async () => {
     const card = await showCard();
     findDay(card, "15").click();

@@ -22,12 +22,12 @@ function amounts(waterMm: number | null, knownWaterMm = waterMm ?? 0): Amounts {
 
 function past(offset: number, waterMm: number | null): DayPrecipitation {
   const date = addDays(TODAY, offset);
-  return { date, observed: amounts(waterMm), expected: null };
+  return { date, observed: amounts(waterMm), expected: null, hasGap: false };
 }
 
 function ahead(offset: number, waterMm: number | null): DayPrecipitation {
   const date = addDays(TODAY, offset);
-  return { date, observed: null, expected: amounts(waterMm) };
+  return { date, observed: null, expected: amounts(waterMm), hasGap: false };
 }
 
 function today(
@@ -38,6 +38,7 @@ function today(
     date: TODAY,
     observed: amounts(observedMm),
     expected: amounts(expectedMm),
+    hasGap: false,
   };
 }
 
@@ -73,6 +74,22 @@ describe("sumWater", () => {
 
     expect(water.past).toEqual({ waterMm: 46, unknownDays: 1 });
     expect(compareWithTarget(water, 25)).toEqual({ result: "reached" });
+  });
+
+  it("counts a day with a gap as unknown, and keeps the water around it", () => {
+    // The card could not load new weather since the day before yesterday.
+    const days: DayPrecipitation[] = [
+      { ...past(-2, 2), hasGap: true },
+      { ...past(-1, 0), observed: null, hasGap: true },
+      { ...ahead(0, 3), hasGap: true },
+      ahead(1, 5),
+    ];
+
+    expect(sumWater(days, TODAY)).toEqual({
+      past: { waterMm: 2, unknownDays: 3 },
+      expected: { waterMm: 8, unknownDays: 0 },
+      unknownDays: 3,
+    });
   });
 
   it("counts the forecast for the end of yesterday as coming", () => {

@@ -4,11 +4,14 @@
 import type { Amounts, DayPrecipitation } from "./precipitation";
 import { rainSnowCm, snowWaterMm } from "./rain-snow-split";
 
-/** Adds up both parts of a day, or returns `null` when one is unknown. */
+/** Adds up both parts of a day, or returns `null` when a part is unknown. */
 function sumParts(
-  { observed, expected }: DayPrecipitation,
+  { observed, expected, hasGap }: DayPrecipitation,
   convert: (amounts: Amounts) => number | null,
 ): number | null {
+  if (hasGap) {
+    return null;
+  }
   let sum = 0;
   for (const amounts of [observed, expected]) {
     const converted = amounts ? convert(amounts) : 0;

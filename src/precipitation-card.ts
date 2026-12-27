@@ -19,6 +19,7 @@ import { chartStyles, renderChart } from "./chart-template";
 import { type CardOptions, parseConfig } from "./config";
 import { DEFAULT_TITLE, TEXT } from "./constants";
 import { creditsStyles, renderWeatherCredits } from "./credits-template";
+import { startOfForecast } from "./daily-totals";
 import type {
   CardConfig,
   ConfigForm,
@@ -282,7 +283,7 @@ export class PrecipitationCard extends LitElement {
       return true;
     }
     const old = changed.get("hass") as HomeAssistant | undefined;
-    return hasNewSettings(this.hass, old) || this.#isNewDay();
+    return hasNewSettings(this.hass, old) || this.#isViewOutdated();
   }
 
   override willUpdate(changed: PropertyValues): void {
@@ -292,7 +293,7 @@ export class PrecipitationCard extends LitElement {
     const hasNewContent = ["hass", "weather", "options"].some((name) =>
       changed.has(name),
     );
-    if (hasNewContent) {
+    if (hasNewContent || this.#isViewOutdated()) {
       this.#view = this.#createView();
     }
     this.#forgetHiddenDay();
@@ -349,14 +350,18 @@ export class PrecipitationCard extends LitElement {
     }
   }
 
-  /** The view names today, so it is out of date after midnight. */
-  #isNewDay(): boolean {
+  /** The view names today, and tells which hours are over. */
+  #isViewOutdated(): boolean {
     if (!this.#view || !this.weather) {
       return false;
     }
-    const { timeZone } = this.weather.readings;
-    const today = localDate(new Date(), timeZone);
-    return today !== this.#view.today;
+    const { readings } = this.weather;
+    const now = new Date();
+    const forecastFrom = startOfForecast(readings, now);
+    return (
+      localDate(now, readings.timeZone) !== this.#view.today ||
+      forecastFrom.getTime() !== this.#view.forecastFrom.getTime()
+    );
   }
 
   #createView(): CardView | null {
@@ -365,8 +370,7 @@ export class PrecipitationCard extends LitElement {
       return null;
     }
     const { readings } = weather;
-    const today = localDate(new Date(), readings.timeZone);
-    return createCardView(readings, options, hass, today);
+    return createCardView(readings, options, hass, new Date());
   }
 
   readonly #selectDay = (date: CalendarDate | null): void => {

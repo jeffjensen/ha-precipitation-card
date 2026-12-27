@@ -8,6 +8,7 @@
 export type CalendarDate = string;
 
 const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
 
 /** No time zone is further than 14 hours from UTC. */
 const MAX_OFFSET_MINUTES = 15 * 60;
@@ -27,6 +28,11 @@ function formatterFor(timeZone: string): Intl.DateTimeFormat {
   });
   formatters.set(timeZone, created);
   return created;
+}
+
+/** Returns the last full hour of UTC. The weather data has the same hours. */
+export function startOfHour(moment: Date): Date {
+  return new Date(Math.floor(moment.getTime() / HOUR_MS) * HOUR_MS);
 }
 
 /** Returns the date of a moment at a location. */

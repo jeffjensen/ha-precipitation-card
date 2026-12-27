@@ -148,6 +148,9 @@ In the other time zones, the water of an hour or two around midnight counts for 
 * Iowa State has no amounts for a request that covers two years, so the card asks for each year alone.
 * Only the request of Iowa State for a single day has the water of today.
 Iowa State adds each hour to it about 10 minutes after the hour ends, so the card counts an hour as observed after 15 minutes.
+* The amounts are hourly, so the card splits a day at a full hour: what fell before it, and the forecast after it.
+* When the card has no new weather, the forecast for an hour stops counting two hours after that hour ends, because nobody knows whether it was right.
+The card then shows the amounts of that day as unknown, and still counts the water of the other hours for watering.
 * Snow reports arrive in the morning, or a day later.
 Until then, the card estimates the snow.
 * ACIS can need 20 seconds, so the card shows the other data first.
