@@ -2,7 +2,7 @@
  * Tests the layout of the card on narrow and wide dashboards: what it shows,
  * and that no text overlaps another one.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import type { HourlyWeather, Readings } from "../../src/precipitation";
@@ -166,6 +166,21 @@ describe("The card on a dashboard", () => {
         expect(heightOf(card)).toBe(height);
       }
       expect(titles.size).toBe(18);
+    },
+  );
+
+  it.each([280, 320, PHONE_WIDTH, 440])(
+    "keeps its height when yesterday still has a forecast at %i pixels",
+    async (width) => {
+      // The card has the weather of 14:00, and shows it the next morning.
+      vi.setSystemTime(SAMPLE_NOW.getTime() + 19 * 3_600_000);
+      const card = await placeCard({ width, options: { refresh_hours: 24 } });
+      const height = heightOf(card);
+      for (const day of findAll(card, ".day")) {
+        await userEvent.hover(day);
+        await card.updateComplete;
+        expect(heightOf(card)).toBe(height);
+      }
     },
   );
 

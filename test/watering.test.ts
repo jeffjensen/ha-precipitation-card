@@ -63,6 +63,7 @@ describe("sumWater", () => {
 
     expect(sumWater(days, TODAY)).toEqual({
       past: { waterMm: 3, unknownDays: 2 },
+      unreported: null,
       expected: { waterMm: 5, unknownDays: 1 },
       unknownDays: 2,
     });
@@ -87,19 +88,32 @@ describe("sumWater", () => {
 
     expect(sumWater(days, TODAY)).toEqual({
       past: { waterMm: 2, unknownDays: 3 },
+      unreported: null,
       expected: { waterMm: 8, unknownDays: 0 },
       unknownDays: 3,
     });
   });
 
-  it("counts the forecast for the end of yesterday as coming", () => {
-    // Its observations arrive with the next answer.
+  it("keeps the hours of yesterday without a report apart", () => {
+    // Their observations arrive with the next answer.
     const days = [{ ...today(2, 5), date: addDays(TODAY, -1) }, today(0, 3)];
 
     expect(sumWater(days, TODAY)).toEqual({
       past: { waterMm: 2, unknownDays: 0 },
-      expected: { waterMm: 8, unknownDays: 0 },
+      unreported: { waterMm: 5, unknownDays: 0 },
+      expected: { waterMm: 3, unknownDays: 0 },
       unknownDays: 0,
+    });
+  });
+
+  it("counts yesterday as unknown when its forecast is unknown too", () => {
+    const days = [{ ...today(2, null), date: addDays(TODAY, -1) }, today(0, 3)];
+
+    expect(sumWater(days, TODAY)).toEqual({
+      past: { waterMm: 2, unknownDays: 0 },
+      unreported: { waterMm: 0, unknownDays: 1 },
+      expected: { waterMm: 3, unknownDays: 0 },
+      unknownDays: 1,
     });
   });
 
@@ -121,10 +135,22 @@ describe("compareWithTarget", () => {
   ): Watering {
     return {
       past: { waterMm: pastMm, unknownDays: unknownPast },
+      unreported: null,
       expected: { waterMm: expectedMm, unknownDays: unknownExpected },
       unknownDays: unknownPast + unknownExpected,
     };
   }
+
+  it("counts the forecast for hours without a report", () => {
+    const unreported = { waterMm: 5, unknownDays: 0 };
+
+    expect(
+      compareWithTarget({ ...watering(10, 10), unreported }, TARGET_MM),
+    ).toEqual({ result: "reachedByForecast" });
+    expect(
+      compareWithTarget({ ...watering(10, 5), unreported }, TARGET_MM),
+    ).toEqual({ result: "short", missingMm: 5 });
+  });
 
   it("needs only the past days when they reach the target", () => {
     const enough = { result: "reached" };

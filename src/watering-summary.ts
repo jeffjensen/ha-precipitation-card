@@ -48,15 +48,17 @@ function writeSum({ waterMm, unknownDays }: WaterSum, format: AmountFormat) {
  * Writes the summary.
  *
  * @param format writes amounts of water
+ * @param unreportedSince names the hours of earlier days without a report
  * @param isLoading whether the unknown water is on its way
  */
 export function summarizeWatering(
   watering: Watering,
   targetMm: number,
   format: AmountFormat,
+  unreportedSince: string,
   isLoading = false,
 ): WateringSummary {
-  const { past, expected, unknownDays } = watering;
+  const { past, unreported, expected, unknownDays } = watering;
   // The verdict must agree with the rounded numbers below it.
   const round = (sum: WaterSum): WaterSum => ({
     ...sum,
@@ -65,13 +67,27 @@ export function summarizeWatering(
   // Every week would reach a tiny target that rounds to 0.
   const comparedTargetMm = format.round(targetMm) || targetMm;
   const comparison = compareWithTarget(
-    { past: round(past), expected: round(expected), unknownDays },
+    {
+      past: round(past),
+      unreported: unreported && round(unreported),
+      expected: round(expected),
+      unknownDays,
+    },
     comparedTargetMm,
   );
+  const unreportedFacts: readonly WateringFact[] = unreported
+    ? [
+        {
+          name: unreportedSince,
+          value: TEXT.forecast(writeSum(unreported, format)),
+        },
+      ]
+    : [];
   return {
     verdict: writeVerdict(comparison, unknownDays, format, isLoading),
     facts: [
       { name: TEXT.lastDays, value: writeSum(past, format) },
+      ...unreportedFacts,
       { name: TEXT.nextDays, value: writeSum(expected, format) },
       { name: TEXT.weeklyTarget, value: format.withUnit(targetMm) },
     ],

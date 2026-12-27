@@ -55,12 +55,18 @@ const UNKNOWN = {
 };
 
 /** Calculates a single day. */
-function calculateDay(date: string, readings: Partial<Readings>, now = NOW) {
+function calculateDay(
+  date: string,
+  readings: Partial<Readings>,
+  now = NOW,
+  refreshHours = 1,
+) {
   const [yesterday, today, tomorrow] = dailyPrecipitation(
     { ...EMPTY, ...readings },
     now,
     { daysBack: 1, daysAhead: 1 },
     COLDEST_RAIN_C,
+    refreshHours,
   );
   const days = [yesterday, today, tomorrow];
   const day = days.find((candidate) => candidate?.date === date);
@@ -80,6 +86,7 @@ describe("dailyPrecipitation", () => {
         daysAhead: 1,
       },
       COLDEST_RAIN_C,
+      1,
     );
 
     expect(days.map(({ date }) => date)).toEqual([
@@ -478,6 +485,20 @@ describe("dailyPrecipitation", () => {
       expect(after.hasGap).toBe(true);
     });
 
+    it("counts it for longer when the card loads new weather less often", () => {
+      const readings = readUntil("2026-12-25T10:00:00Z");
+      const lastMinute = new Date("2026-12-25T17:59:59Z");
+      const later = new Date("2026-12-25T18:00:00Z");
+
+      const before = calculateDay(TODAY, readings, lastMinute, 6);
+      const after = calculateDay(TODAY, readings, later, 6);
+
+      expect(before.expected?.waterMm).toBeCloseTo(19);
+      expect(before.hasGap).toBe(false);
+      expect(after.expected?.waterMm).toBeCloseTo(18);
+      expect(after.hasGap).toBe(true);
+    });
+
     it("has a gap in yesterday after one hour of observations", () => {
       const readings = readUntil("2026-12-24T06:00:00Z");
 
@@ -572,7 +593,13 @@ describe("dailyPrecipitation", () => {
         };
         const range = { daysBack: 0, daysAhead: 0 };
         const now = new Date(start);
-        const [day] = dailyPrecipitation(readings, now, range, COLDEST_RAIN_C);
+        const [day] = dailyPrecipitation(
+          readings,
+          now,
+          range,
+          COLDEST_RAIN_C,
+          1,
+        );
         return day?.observed?.waterMm;
       };
 

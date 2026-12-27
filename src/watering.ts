@@ -23,6 +23,12 @@ export interface WaterSum {
 
 export interface Watering {
   readonly past: WaterSum;
+  /**
+   * The forecast for the hours of earlier days that no service reported yet, or
+   * `null` without such hours. These hours are over, but nobody knows yet
+   * whether the forecast was right.
+   */
+  readonly unreported: WaterSum | null;
   readonly expected: WaterSum;
   /** The days whose water is unknown, so today counts only once. */
   readonly unknownDays: number;
@@ -48,6 +54,14 @@ function isForecastUnknown({ expected }: DayPrecipitation): boolean {
   return expected?.waterMm === null;
 }
 
+function sumForecast(days: readonly DayPrecipitation[]): WaterSum {
+  const forecast = days.flatMap(({ expected }) => expected ?? []);
+  return {
+    waterMm: sumKnown(forecast),
+    unknownDays: days.filter(isForecastUnknown).length,
+  };
+}
+
 /**
  * Adds up the water that fell and that the forecast expects. Each part of today
  * counts once: what fell is past, and the rest is expected.
@@ -60,7 +74,10 @@ export function sumWater(
   const last = addDays(today, COMING_DAYS_AFTER_TODAY);
   const relevant = days.filter(({ date }) => date >= first && date <= last);
   const past = relevant.flatMap(({ observed }) => observed ?? []);
-  const expected = relevant.flatMap((day) => day.expected ?? []);
+  const unreported = relevant.filter(
+    ({ date, expected }) => date < today && expected !== null,
+  );
+  const coming = relevant.filter(({ date }) => date >= today);
   const unknown = relevant.filter(
     (day) => isPastUnknown(day) || isForecastUnknown(day),
   );
@@ -69,22 +86,21 @@ export function sumWater(
       waterMm: sumKnown(past),
       unknownDays: relevant.filter(isPastUnknown).length,
     },
-    expected: {
-      waterMm: sumKnown(expected),
-      unknownDays: relevant.filter(isForecastUnknown).length,
-    },
+    unreported: unreported.length > 0 ? sumForecast(unreported) : null,
+    expected: sumForecast(coming),
     unknownDays: unknown.length,
   };
 }
 
 export function compareWithTarget(
-  { past, expected, unknownDays }: Watering,
+  { past, unreported, expected, unknownDays }: Watering,
   targetMm: number,
 ): TargetComparison {
   if (targetMm - past.waterMm < ROUNDING_ERROR_MM) {
     return { result: "reached" };
   }
-  const missingMm = targetMm - past.waterMm - expected.waterMm;
+  const forecastMm = (unreported?.waterMm ?? 0) + expected.waterMm;
+  const missingMm = targetMm - past.waterMm - forecastMm;
   if (missingMm < ROUNDING_ERROR_MM) {
     return { result: "reachedByForecast" };
   }

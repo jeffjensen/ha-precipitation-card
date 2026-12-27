@@ -11,19 +11,22 @@ import { summarizeWatering } from "../src/watering-summary";
 const LOCALE: FrontendLocale = { language: "en", number_format: "language" };
 const FORMAT = new AmountFormat("water", "metric", LOCALE);
 const TARGET_MM = 25;
+const SINCE = "Since 10 AM yesterday";
 
 function summarize(
   pastMm: number,
   expectedMm: number,
   unknown: Partial<{ past: number; expected: number; days: number }> = {},
+  unreported: Watering["unreported"] = null,
 ) {
   const { past = 0, expected = 0, days = past + expected } = unknown;
   const watering: Watering = {
     past: { waterMm: pastMm, unknownDays: past },
+    unreported,
     expected: { waterMm: expectedMm, unknownDays: expected },
     unknownDays: days,
   };
-  const summary = summarizeWatering(watering, TARGET_MM, FORMAT);
+  const summary = summarizeWatering(watering, TARGET_MM, FORMAT, SINCE);
   return {
     verdict: summary.verdict.replaceAll("\u00a0", " "),
     facts: summary.facts.map(
@@ -56,11 +59,13 @@ describe("summarizeWatering", () => {
     const { verdict, facts } = summarizeWatering(
       {
         past: { waterMm: pastMm, unknownDays: 0 },
+        unreported: null,
         expected: { waterMm: 0, unknownDays: 0 },
         unknownDays: 0,
       },
       TARGET_MM,
       new AmountFormat("water", units, LOCALE),
+      SINCE,
     );
 
     expect(facts.at(0)?.value).toBe(facts.at(-1)?.value);
@@ -71,16 +76,57 @@ describe("summarizeWatering", () => {
     const { verdict } = summarizeWatering(
       {
         past: { waterMm: 0, unknownDays: 0 },
+        unreported: null,
         expected: { waterMm: 0, unknownDays: 0 },
         unknownDays: 0,
       },
       0.01,
       FORMAT,
+      SINCE,
     );
 
     expect(verdict.replaceAll("\u00a0", " ")).toBe(
       "<0.1 mm short of the target, even with the forecast.",
     );
+  });
+
+  it("names the hours without a report, and shows their forecast", () => {
+    const unreported = { waterMm: 20, unknownDays: 0 };
+    const { verdict, facts } = summarize(2, 3, {}, unreported);
+
+    expect(facts).toEqual([
+      "Last 7 days: 2.0 mm",
+      "Since 10 AM yesterday: 20.0 mm forecast",
+      "Next 3 days: 3.0 mm",
+      "Weekly target: 25.0 mm",
+    ]);
+    expect(verdict).toBe("Enough water, if the forecast is right.");
+  });
+
+  it("names the hours without a report also when their forecast is 0", () => {
+    const unreported = { waterMm: 0, unknownDays: 0 };
+    const { facts } = summarize(2, 3, {}, unreported);
+
+    // Otherwise, the user would wonder where the section is.
+    expect(facts.at(1)).toBe("Since 10 AM yesterday: 0 mm forecast");
+  });
+
+  it("names the hours without a report also when it knows no forecast", () => {
+    const unreported = { waterMm: 0, unknownDays: 1 };
+    const { verdict, facts } = summarize(2, 3, { days: 1 }, unreported);
+
+    expect(facts.at(1)).toBe("Since 10 AM yesterday: at least 0 mm forecast");
+    expect(verdict).toBe(
+      "Cannot compare with the target: the water of 1 day is unknown.",
+    );
+  });
+
+  it("agrees with the rounded forecast for hours without a report", () => {
+    const unreported = { waterMm: 14.96, unknownDays: 0 };
+    const { verdict, facts } = summarize(10, 0, {}, unreported);
+
+    expect(facts.at(1)).toBe("Since 10 AM yesterday: 15.0 mm forecast");
+    expect(verdict).toBe("Enough water, if the forecast is right.");
   });
 
   it("says how many days are unknown", () => {

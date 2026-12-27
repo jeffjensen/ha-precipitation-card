@@ -5,6 +5,7 @@
 import { type CalendarDate, addDays, localDate } from "./calendar";
 import { type Panel, type PanelKind, createPanel } from "./chart-model";
 import type { CardOptions } from "./config";
+import { TEXT } from "./constants";
 import { dailyPrecipitation, startOfForecast } from "./daily-totals";
 import { type DayDescription, DayDescriber } from "./day-description";
 import type { HomeAssistant } from "./home-assistant";
@@ -93,8 +94,15 @@ export function createCardView(
     daysBack: Math.max(options.daysBack, PAST_DAYS_BEFORE_TODAY),
     daysAhead: Math.max(options.daysAhead, COMING_DAYS_AFTER_TODAY),
   };
-  const { coldestRainC } = options;
-  const allDays = dailyPrecipitation(readings, now, range, coldestRainC);
+  const { coldestRainC, intervals } = options;
+  const { refreshHours } = intervals;
+  const allDays = dailyPrecipitation(
+    readings,
+    now,
+    range,
+    coldestRainC,
+    refreshHours,
+  );
   const first = addDays(today, -options.daysBack);
   const last = addDays(today, options.daysAhead);
   const days = allDays.filter(({ date }) => date >= first && date <= last);
@@ -106,27 +114,34 @@ export function createCardView(
   // Someone who turned one kind off does not want to see it in the other one.
   const showsEquivalents =
     options.showEquivalents && options.showSnow && options.showRain;
-  const forecastFrom = startOfForecast(readings, now);
+  const forecastFrom = startOfForecast(readings, now, refreshHours);
+  const hours = {
+    observedUntil: writeHour(readings.observedUntil, timeZone, hass),
+    forecastFrom: writeHour(forecastFrom, timeZone, hass),
+  };
   const describer = new DayDescriber(
     today,
     locale,
     snowFormat,
     waterFormat,
     showsEquivalents,
-    {
-      observedUntil: writeHour(readings.observedUntil, timeZone, hass),
-      forecastFrom: writeHour(forecastFrom, timeZone, hass),
-    },
+    hours,
     isLoading,
   );
   const weekdays = new Intl.DateTimeFormat(locale.language, {
     weekday: "narrow",
     timeZone: "UTC",
   });
+  const forecastDate = localDate(forecastFrom, timeZone);
+  const unreportedSince =
+    forecastDate === addDays(today, -1)
+      ? TEXT.sinceYesterday(hours.forecastFrom)
+      : TEXT.since(hours.forecastFrom, describer.title(forecastDate));
   const watering = summarizeWatering(
     sumWater(allDays, today),
     options.weeklyTargetMm ?? DEFAULT_WEEKLY_TARGET_MM[units],
     waterFormat,
+    unreportedSince,
     isLoading && allDays.some(({ hasGap }) => hasGap),
   );
 

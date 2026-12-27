@@ -40,6 +40,8 @@ export const OPTION = {
   snowSource: "snow_source",
   coldestRain: "coldest_rain",
   coldestRainUnit: "coldest_rain_unit",
+  refreshHours: "refresh_hours",
+  retryMinutes: "retry_minutes",
 } as const;
 
 /** The names and the addresses of the weather services, for the credits. */
@@ -81,6 +83,9 @@ export const EDITOR_TEXT = {
     [OPTION.snowSource]: "Snow of the past days",
     [OPTION.coldestRainUnit]: "Unit of the coldest temperature for rain",
     [OPTION.coldestRain]: "Coldest temperature for rain",
+    updates_section: "Updates",
+    [OPTION.refreshHours]: "Hours between updates",
+    [OPTION.retryMinutes]: "Minutes to wait at first after a service failed",
   },
   helpers: {
     [OPTION.showLocation]:
@@ -109,6 +114,12 @@ export const EDITOR_TEXT = {
       "When a station reports less snow than the water would make, the rest " +
       "counts as rain, but not in colder air. Without a temperature, the " +
       "card uses 23°F (-5°C).",
+    updates_section:
+      "The card loads new weather only while a dashboard shows it. Cards " +
+      "with the same location and weather sources share the answers.",
+    [OPTION.refreshHours]:
+      "The services tell only once an hour what fell, so the card cannot " +
+      "update more often.",
   },
   units: {
     auto: "Same as Home Assistant",
@@ -130,9 +141,9 @@ export const EDITOR_TEXT = {
 export const TEXT = {
   loading: "Loading the weather…",
   loadingNew: "Loading new weather…",
-  notLoaded: (cause: string) =>
-    `Could not load the weather: ${cause} The card tries again every 10 ` +
-    "minutes.",
+  notLoaded: (cause: string, retryMinutes: number) =>
+    `Could not load the weather: ${cause} The card tries again every ` +
+    `${String(retryMinutes)} minutes.`,
   weatherDataBy: "Weather data by",
   asOf: (time: string) => `As of ${time}`,
   outdated: (cause: string) => `Could not load new weather: ${cause}`,
@@ -173,6 +184,8 @@ export const TEXT = {
   until: (amount: string, hour: string) => `${amount} until ${hour}`,
   forecast: (amount: string) => `${amount} forecast`,
   lastDays: "Last 7 days",
+  sinceYesterday: (hour: string) => `Since ${hour} yesterday`,
+  since: (hour: string, date: string) => `Since ${hour}, ${date}`,
   nextDays: "Next 3 days",
   weeklyTarget: "Weekly target",
   atLeast: (amount: string) => `at least ${amount}`,
@@ -198,8 +211,8 @@ export const TEXT = {
     unusable: "the card could not read the answer of Open-Meteo.",
   },
   invalidConfig: "The card configuration must be a set of options.",
-  notWholeNumber: (option: string, max: number) =>
-    `${option} must be a whole number from 0 to ${String(max)}.`,
+  notWholeNumber: (option: string, min: number, max: number) =>
+    `${option} must be a whole number from ${String(min)} to ${String(max)}.`,
   notText: (option: string) => `${option} must be a text.`,
   notBoolean: (option: string) => `${option} must be true or false.`,
   notOneOf: (option: string, values: readonly string[]) =>

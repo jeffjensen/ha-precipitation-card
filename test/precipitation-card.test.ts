@@ -810,6 +810,57 @@ describe("PrecipitationCard updates", () => {
     expect(textsOf(card, ".fact").at(0)).toBe("Last 7 days at least 0.95 in");
   });
 
+  it("counts it for longer when the options ask for rare updates", async () => {
+    const card = await showCard({ options: { refresh_hours: 6 } });
+    const render = vi.spyOn(card, "render");
+    const readRain = () => textsOf(card, ".readout .rain").at(0);
+
+    // It is now 21:59, and nothing that the card shows has changed.
+    vi.setSystemTime(new Date("2026-12-26T02:59:59Z"));
+    card.hass = createHass("in");
+    await card.updateComplete;
+    expect(render).not.toHaveBeenCalled();
+    expect(readRain()).toBe("Rain 0 in until 2 PM, 0 in forecast");
+
+    vi.setSystemTime(new Date("2026-12-26T03:00:00Z"));
+    card.hass = createHass("in");
+    await card.updateComplete;
+    expect(readRain()).toBe(
+      "Rain 0 in until 2 PM, unknown until 3 PM, 0 in forecast",
+    );
+  });
+
+  it("names the hours of an earlier day without a report", async () => {
+    const card = await showCard({ options: { refresh_hours: 24 } });
+    const showFactsAt = async (time: string) => {
+      vi.setSystemTime(new Date(time));
+      card.hass = createHass("in");
+      await card.updateComplete;
+      return textsOf(card, ".fact");
+    };
+    // The observations end at 14:00 on December 25. It is now 23:59 there.
+    expect(await showFactsAt("2026-12-26T04:59:59Z")).toEqual([
+      "Last 7 days 0.95 in",
+      "Next 3 days 0.70 in",
+      "Weekly target 1.00 in",
+    ]);
+
+    const nextMorning = await showFactsAt("2026-12-26T14:30:00Z");
+    expect(nextMorning.at(1)).toBe("Since 2 PM yesterday 0.19 in forecast");
+    expect(nextMorning.at(2)).toBe("Next 3 days 1.01 in");
+
+    // The forecast for the first of these hours no longer counts.
+    const nextAfternoon = await showFactsAt("2026-12-26T21:30:00Z");
+    expect(nextAfternoon.at(0)).toBe("Last 7 days at least 0.81 in");
+    expect(nextAfternoon.at(1)).toBe("Since 3 PM yesterday 0.19 in forecast");
+
+    // Without new weather, some of these hours can be older than yesterday.
+    const secondMidnight = await showFactsAt("2026-12-27T05:00:00Z");
+    expect(secondMidnight.at(1)).toBe(
+      "Since 11 PM, Fri, Dec 25 0.30 in forecast",
+    );
+  });
+
   it("forgets the chosen day when the options no longer show it", async () => {
     const card = await showCard();
     findDay(card, "15").click();

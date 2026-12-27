@@ -16,7 +16,8 @@ The card with invented weather:
 - A summary for watering: the rain and melted snow of the last 7 days and the
   next 3, compared with a weekly target.
 - Free weather services that need no account and no key, with a choice between
-  them. The card asks them once an hour, and shows the time of the last update.
+  them. The card asks them once an hour, or less often if the options say so,
+  and shows the time of the last update.
 - Inches, or millimeters and centimeters, to match the units in Home Assistant.
 - A visual editor for every setting.
 
@@ -74,6 +75,8 @@ The visual editor has every option. In YAML, they have these names:
 | `snow_source`        | `auto` or `estimate`          | `auto`            | Uses the snow reports of nearby stations, or only estimates the snow. |
 | `coldest_rain`       | -40 to 32°F, or -40 to 0°C    | 23°F (-5°C)       | Sets the coldest air with rain, when a station reports little snow.   |
 | `coldest_rain_unit`  | `F` or `C`                    | None              | Sets the unit of `coldest_rain`. A temperature needs it.              |
+| `refresh_hours`      | 1 to 24                       | 1                 | Sets the hours between two updates of the weather.                    |
+| `retry_minutes`      | 5 to 60                       | 10                | Sets the minutes to wait at first after a service failed.             |
 
 This example shows the past two weeks and the forecast at the airport of
 Buffalo, New York, with a higher weekly target:
