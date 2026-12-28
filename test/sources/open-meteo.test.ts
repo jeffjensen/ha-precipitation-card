@@ -115,6 +115,15 @@ describe("loadModelWeather", () => {
     },
   );
 
+  it("does not use an answer without hours", async () => {
+    const hourly = { time: [], precipitation: [], temperature_2m: [] };
+    answerRequests(() => json({ ...ANSWER, hourly }));
+
+    await expect(loadModelWeather(BUFFALO)).rejects.toThrow(
+      "Open-Meteo answered without hours.",
+    );
+  });
+
   it("does not use a time zone that the browser does not know", async () => {
     const timezone = "America/New_Zone_2027";
     answerRequests(() => json({ ...ANSWER, timezone }));
