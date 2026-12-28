@@ -21,6 +21,14 @@ const TIMEOUT_MS = 20_000;
 const HOUR_MS = 3_600_000;
 const HOURS_PER_DAY = 24;
 
+/**
+ * The service lets the browser use a forecast again for up to an hour, even when
+ * there is a newer one. So the browser must ask each time whether it changed.
+ * Some servers of the service are behind the others. With this mode, unlike with
+ * `no-store`, the browser keeps a newer forecast when such a server answers.
+ */
+const FORECAST_CACHE: RequestCache = "no-cache";
+
 /** A duration of whole days and hours, such as `P1DT6H`. */
 const DURATION = /^P(?:(\d+)D)?(?:T(\d+)H)?$/;
 
@@ -91,7 +99,7 @@ export async function loadOfficialForecast({
   );
   const office = readObject(asObject(pointJson, "of a point"), "properties");
   const gridUrl = new URL(readString(office, "forecastGridData"));
-  const gridJson = await requestJson(gridUrl, TIMEOUT_MS);
+  const gridJson = await requestJson(gridUrl, TIMEOUT_MS, FORECAST_CACHE);
   const grid = readObject(asObject(gridJson, "of a forecast"), "properties");
 
   const water = readValues(grid, "quantitativePrecipitation", "wmoUnit:mm");

@@ -31,7 +31,17 @@ describe("requestJson", () => {
     });
     const [url, options] = fetchMock.mock.calls[0] ?? [];
     expect(url).toBe(URL_WITH_PLACE);
-    expect(Object.keys(options ?? {})).toEqual(["signal"]);
+    expect(Object.keys(options ?? {})).toEqual(["signal", "cache"]);
+    expect(options?.cache).toBe("default");
+  });
+
+  it("asks the service again when an earlier answer is not enough", async () => {
+    const fetchMock = answerRequests(() => json({ rain: 1 }));
+
+    await requestJson(URL_WITH_PLACE, 1000, "no-cache");
+
+    const [, options] = fetchMock.mock.calls[0] ?? [];
+    expect(options?.cache).toBe("no-cache");
   });
 
   it("names the service but not the place when no answer comes", async () => {
