@@ -104,11 +104,16 @@ export class PrecipitationCard extends LitElement {
 
       .readouts,
       .watering {
+        font-size: 14px;
+        line-height: 20px;
+      }
+
+      /* Without a chart, the summary follows the title, and needs no line. */
+      .readouts,
+      .readouts + .watering {
         margin-top: 12px;
         padding-top: 12px;
         border-top: 1px solid var(--divider-color);
-        font-size: 14px;
-        line-height: 20px;
       }
 
       /* All texts of a kind are in the same place, and the highest one decides. */
@@ -273,10 +278,10 @@ export class PrecipitationCard extends LitElement {
     const titleRows = title === null ? 0 : ROWS_OF_TITLE;
     const snowRows = showSnow ? ROWS_OF_SNOW : 0;
     const rainRows = showRain ? ROWS_OF_RAIN : 0;
+    const detailRows = showSnow || showRain ? ROWS_OF_DETAILS : 0;
     const wateringRows = showWatering ? ROWS_OF_WATERING : 0;
-    const ownRows = ROWS_OF_DETAILS + ROWS_OF_CREDITS;
-    const chartRows = snowRows + rainRows;
-    return titleRows + chartRows + wateringRows + ownRows;
+    const chartRows = snowRows + rainRows + detailRows;
+    return titleRows + chartRows + wateringRows + ROWS_OF_CREDITS;
   }
 
   getGridOptions(): GridOptions {
@@ -371,7 +376,20 @@ export class PrecipitationCard extends LitElement {
       return nothing;
     }
     const button = this.#renderRefreshButton();
-    return renderWeatherCredits(weather, loadFailure, hass, button);
+    const shown = weather && this.#withoutUnusedFailure(weather);
+    return renderWeatherCredits(shown, loadFailure, hass, button);
+  }
+
+  /**
+   * A report of snow changes only how the water divides into rain and snow. So
+   * without a chart, no amount is less exact when ACIS did not answer.
+   */
+  #withoutUnusedFailure(weather: Weather): Weather {
+    if (this.options?.showSnow || this.options?.showRain) {
+      return weather;
+    }
+    const failedSources = weather.failedSources.filter((id) => id !== "acis");
+    return { ...weather, failedSources };
   }
 
   #followPlace(): void {
@@ -414,8 +432,12 @@ export class PrecipitationCard extends LitElement {
 
   /** Otherwise, the card would choose the day again when it is back. */
   #forgetHiddenDay(): void {
-    const days = this.#view?.days;
-    if (days?.every(({ date }) => date !== this.selectedDate)) {
+    if (!this.#view) {
+      return;
+    }
+    const { days, panels } = this.#view;
+    const isShown = days.some(({ date }) => date === this.selectedDate);
+    if (panels.length === 0 || !isShown) {
       this.selectedDate = null;
     }
   }
@@ -430,6 +452,14 @@ export class PrecipitationCard extends LitElement {
   };
 
   #renderView(view: CardView): TemplateResult {
+    return html`
+      ${view.panels.length > 0 ? this.#renderDays(view) : nothing}
+      ${view.watering ? this.#renderWatering(view.watering) : nothing}
+    `;
+  }
+
+  /** Draws the chart, and describes a day below it. */
+  #renderDays(view: CardView): TemplateResult {
     const selected = this.selectedDate ?? view.today;
     return html`
       ${renderChart(view, selected, this.#selectDay)}
@@ -445,7 +475,6 @@ export class PrecipitationCard extends LitElement {
           ),
         )}
       </div>
-      ${view.watering ? this.#renderWatering(view.watering) : nothing}
     `;
   }
 

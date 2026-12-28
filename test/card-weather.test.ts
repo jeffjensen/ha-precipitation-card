@@ -459,9 +459,12 @@ describe("The button of the card", () => {
 });
 
 describe("The credits of the card", () => {
-  async function showWeather(changes: Partial<Weather>) {
+  async function showWeather(
+    changes: Partial<Weather>,
+    options: Readonly<Record<string, unknown>> = {},
+  ) {
     PrecipitationCard.feeds = null;
-    const card = await showCard();
+    const card = await showCard(options);
     card.weather = { ...createWeather(SAMPLE_READINGS), ...changes };
     await card.updateComplete;
     return card;
@@ -495,4 +498,31 @@ describe("The credits of the card", () => {
         "less exact.",
     );
   });
+
+  it.each([
+    [["acis"], null],
+    [
+      ["iowaState", "acis"],
+      "No answer from Iowa State University, so some amounts can be less exact.",
+    ],
+  ] as const)(
+    "do not tell that ACIS did not answer when %j failed, and the card shows only the summary",
+    async (failedSources, notice) => {
+      const onlySummary = { show_snow: false, show_rain: false };
+      const card = await showWeather({ failedSources }, onlySummary);
+
+      expect(textOf(card, ".notice")).toBe(notice);
+    },
+  );
+
+  it.each(["show_snow", "show_rain"])(
+    "tell that ACIS did not answer with only %s",
+    async (option) => {
+      const allOff = { show_snow: false, show_rain: false };
+      const options = { ...allOff, show_watering: false, [option]: true };
+      const card = await showWeather({ failedSources: ["acis"] }, options);
+
+      expect(textOf(card, ".notice")).toContain("No answer from ACIS");
+    },
+  );
 });

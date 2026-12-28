@@ -191,12 +191,30 @@ describe("The card on a dashboard", () => {
     { show_title: false, show_location: false },
     { show_snow: false },
     { show_snow: false, show_watering: false },
+    { show_snow: false, show_rain: false },
   ])("tells the dashboard its height with %j", async (options) => {
     const card = await placeCard({ width: DESKTOP_WIDTH, options });
 
     // A row of a masonry view has about 50 pixels.
     const rows = heightOf(card) / 50;
     expect(Math.abs(rows - card.getCardSize())).toBeLessThan(0.6);
+  });
+
+  it("has a line above the summary only below the chart", async () => {
+    const options = { show_snow: false, show_rain: false };
+    const complete = await placeCard({ width: DESKTOP_WIDTH });
+    const card = await placeCard({ width: DESKTOP_WIDTH, options });
+    const lineAbove = (shown: PrecipitationCard) =>
+      getComputedStyle(findOne(shown, ".watering")).borderTopWidth;
+
+    expect(lineAbove(complete)).toBe("1px");
+    expect(lineAbove(card)).toBe("0px");
+    const place = findOne(card, ".place").getBoundingClientRect();
+    const summary = findOne(card, ".watering-title").getBoundingClientRect();
+    expect(summary.top - place.bottom).toBeCloseTo(12, 0);
+    const texts = visibleTexts(card, ".verdict, .fact dt");
+    expect(texts).toEqual(visibleTexts(complete, ".verdict, .fact dt"));
+    expect(texts).toHaveLength(4);
   });
 
   it("has a button that a finger can hit without the link below it", async () => {

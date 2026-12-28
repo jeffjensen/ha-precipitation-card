@@ -45,7 +45,9 @@ export interface CardOptions {
   readonly showLocation: boolean;
   /** `null` for the home location of Home Assistant. */
   readonly location: Coordinates | null;
+  /** The default when the card shows no chart. */
   readonly daysBack: number;
+  /** The default when the card shows no chart. */
   readonly daysAhead: number;
   readonly showSnow: boolean;
   readonly showRain: boolean;
@@ -64,7 +66,7 @@ export interface CardOptions {
   readonly sources: SourceChoices;
   /**
    * The coldest hour that can have rain, when a station reports less snow than
-   * the water of the day would make.
+   * the water of the day would make. The default when the card shows no chart.
    */
   readonly coldestRainC: number;
   readonly intervals: LoadIntervals;
@@ -276,18 +278,25 @@ export function parseConfig(config: unknown): CardOptions {
 
   const showSnow = readBoolean(config, OPTION.showSnow);
   const showRain = readBoolean(config, OPTION.showRain);
-  if (!showSnow && !showRain) {
+  const showsChart = showSnow || showRain;
+  const showWatering = readBoolean(config, OPTION.showWatering);
+  if (!showsChart && !showWatering) {
     throw new Error(TEXT.nothingToShow);
   }
-  const showWatering = readBoolean(config, OPTION.showWatering);
   const showTitle = readBoolean(config, OPTION.showTitle);
 
   return {
     title: showTitle ? readTitle(config) : null,
     showLocation: readBoolean(config, OPTION.showLocation),
     location: readLocation(config, OPTION.location),
-    daysBack: readWholeNumber(config, OPTION.daysBack, DAYS_BACK),
-    daysAhead: readWholeNumber(config, OPTION.daysAhead, DAYS_AHEAD),
+    // Without a chart, the editor hides the days and the coldest rain, so nobody
+    // could correct a wrong one there.
+    daysBack: showsChart
+      ? readWholeNumber(config, OPTION.daysBack, DAYS_BACK)
+      : DAYS_BACK.default,
+    daysAhead: showsChart
+      ? readWholeNumber(config, OPTION.daysAhead, DAYS_AHEAD)
+      : DAYS_AHEAD.default,
     showSnow,
     showRain,
     topChart: readChoice(
@@ -304,7 +313,9 @@ export function parseConfig(config: unknown): CardOptions {
     ),
     weeklyTargetMm: showWatering ? readWeeklyTargetMm(config) : null,
     sources: readSources(config),
-    coldestRainC: readColdestRainC(config),
+    coldestRainC: showsChart
+      ? readColdestRainC(config)
+      : DEFAULT_COLDEST_RAIN_C,
     intervals: readIntervals(config),
   };
 }

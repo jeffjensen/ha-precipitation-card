@@ -145,6 +145,11 @@ In the five winters from 2021 to 2026, 18 airports in cold places reported freez
 The options `coldest_rain` and `coldest_rain_unit` set another temperature.
 They change nothing without a snow report, so also nothing outside the United States or with `snow_source: estimate`.
 
+A snow report changes how the water of a day divides into rain and snow, but not the water itself.
+A card that shows only the summary for watering therefore ignores `coldest_rain` and `coldest_rain_unit`, and does not say when ACIS does not answer.
+It still asks ACIS, so that it shares the answers with a card that has the same location and services.
+With `snow_source: estimate`, it does not ask ACIS, and shows the same amounts.
+
 == What to know about the data
 
 * The days of Iowa State are those of Central time.
