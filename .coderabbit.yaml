@@ -97,8 +97,6 @@ reviews:
         No other check looks for mistakes in these workflows, so report what
         actionlint and zizmor find. Each action has a commit ID and a comment
         with its version.
-        The job for the Marketplace has continue-on-error on purpose until the
-        first release has the file of the card.
   tools:
     gitleaks:
       enabled: true

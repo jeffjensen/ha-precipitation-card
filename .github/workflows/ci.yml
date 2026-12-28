@@ -1,6 +1,6 @@
 # Runs the same checks as "npm run check" for each push to any branch, and for
-# each pull request from a fork. Each push also runs the check of the
-# Marketplace.
+# each pull request from a fork. Each push outside a fork also runs the check of
+# the Marketplace.
 name: CI
 
 on:
@@ -51,14 +51,12 @@ jobs:
           path: dist/ha-precipitation-card.js
           if-no-files-found: error
 
-  # Fails until a release has the file of the card. Remove continue-on-error
-  # after that release: from then on, a failure means that the Marketplace cannot
-  # install the card.
+  # A failure means that the Marketplace cannot install the card.
   marketplace:
     name: Check for the Marketplace
-    # For a pull request, the action would check the repository of the fork.
-    if: github.event_name != 'pull_request'
-    continue-on-error: true
+    # The action checks the fork, which has no release, when it runs in a fork or
+    # for the pull request of one.
+    if: github.event_name != 'pull_request' && !github.event.repository.fork
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
