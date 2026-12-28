@@ -84,7 +84,9 @@ That version is 2026.11, the first one whose sliders show the default of an opti
 Home Assistant 2026.11 is also the first version with the Marketplace.
 
 The Marketplace shows `README.md` on the page of the card, without the parts between the two `ha-marketplace:exclude` comments.
-Keep there what helps only on GitHub, such as how to install the card.
+Keep between them what helps only on GitHub, such as how to install the card.
+Keep everything else that a user of the card needs in `README.md` too, such as the options and how to read the card, because a link to another document takes the user out of Home Assistant.
+The other documents are for the background, such as how accurate the services are.
 The Marketplace shows an AsciiDoc file as plain text when the link is relative, or has `/blob/` in its address.
 In the other parts of `README.md`, link to such a file with `/tree/main/` instead, which GitHub changes to the right page.
 
