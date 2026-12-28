@@ -260,6 +260,29 @@ At the other 35 of the 44, the last rule gets 4.9% wrong.
 The card does not use the amounts of rain and snow of Open-Meteo as they are, or its weather code.
 In the fall of 2026, they gave 9.7% and 15.9% of the water to the wrong kind.
 
+=== Depth of the snow
+
+The services report the water of the snow, and colder air makes deeper snow from it.
+For the forecast, and for a day without a snow report, the card uses the air temperature of each hour:
+
+[cols="2,1"]
+|===
+|Air temperature |Snow from 1 inch of water
+
+|Below 20°F (-6.7°C) |20 in
+|20 to 28°F (-6.7 to -2.2°C) |15 in
+|28 to 34°F (-2.2 to 1.1°C) |10 in
+|34°F (1.1°C) or warmer |5 in
+|===
+
+These are estimates of this project, not an official table.
+Ice pellets are not as deep as snow, so the card shows too much for them.
+
+The amount "As snow" of rain is always ten times as deep as the rain.
+The table is only for water that falls as snow, and the temperature of rain does not tell how deep it would be as snow.
+The amount "As rain" of snow is the water of the day that is not rain.
+When a station reports snow and there is no such water, the amount is a tenth of the depth of the snow.
+
 === Snow forecast
 
 These are forecasts for the next day from December 1, 2025 through February 28, 2026, compared with the reports of 6 airports.
