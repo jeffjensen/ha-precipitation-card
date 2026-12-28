@@ -1,30 +1,22 @@
 = Run the dbUnit skills on the card
 
 The skills of the https://github.com/dbunit/dbunit-claude-plugin[dbUnit Claude plugin] review this repository too.
-They expect a Maven project of dbUnit, and this document says what is different here.
-The plugin has no file for this repository, because the card is not a part of dbUnit.
+This document has the facts about the card that they need, and `.claude/repository.json` has the settings for their scripts.
 
 == The repository
 
 * *Kind.* The card is a Lit web component in TypeScript, and npm builds and tests it.
 There is no Java code, no `pom.xml`, no `changes.xml`, no database, and no documentation site.
-* *GitHub.* The scripts look for a repository of `dbunit`.
-Pass `--gh-repo jeffjensen/ha-precipitation-card` to each script that reads or changes GitHub.
 * *Layout.* `src` has the card, `test` has its tests, and `scripts` has the build and the check of the documents.
 * *Releases.* The release tags are `<x.y.z>`, such as `0.9.0`, without a prefix.
 See link:development.adoc#_make_a_release[Make a release] for the steps, and for a patch of an older version.
 Minor releases come from `main`, and patch releases from `releases/<x.y>.x`.
 * *Issues.* The labels are the default ones of GitHub, and there is no project board yet.
-`create_issue.py` stops without an open milestone, so ask the maintainer when there is none.
-The scripts for issues find only release tags with a prefix, such as `dbunit-3.6.0`, so for them no code here is released.
-Pass `--milestone` to `create_issue.py`.
-For a bug, it also names the commits of the wrong lines: when `git tag --contains <commit>` shows a release for one of them, pass `--no-release-check` too.
-`issue_context.py` says "in no release" for every commit, so use `git tag --contains` there as well.
-`issue_status.py` stops, so check the issues by hand.
+`create_issue.py` takes the milestone of the next minor release, and stops when none is open for it, so ask the maintainer then.
 
 == The checks
 
-* *Rules.* Run `check_rules.py` without `--skip`: its rules for Java, `changes.xml`, and the site find nothing to check.
+* *Rules.* Every rule of `check_rules.py` applies: those for Java, `changes.xml`, and the site find nothing to check.
 It does not check the comments, the texts of the card, and the documents, so read those by eye.
 * *Credits.* `credit_check.py` does not apply, because it reads the `pom.xml` and the `changes.xml`.
 * *While working.* `npx vitest run test/units.test.ts` runs one test file.
@@ -35,40 +27,17 @@ A pull request from this repository shows the run of its last push, and GitHub s
 `marketplace.yml` runs the check of the Marketplace for a push to any branch, and every night on `main`, but not in a fork.
 Look at its run separately.
 `home-assistant.yml` tests the card every night on `main` in the newest Home Assistant and in the beta.
-Pass `--workflow ci.yml` to `ci_summary.py`.
-It does not know the cause of a failed check, but each line of the log starts with the name of its check.
+`ci_summary.py` does not know the cause of a failed check, but each line of the log starts with the name of its check.
 CI tests the card in Edge and WebKit, but not in Safari itself, or in Firefox.
-
-To check the tip of a branch, use `verify_copy.sh` with these steps.
-The first one is necessary, because the check of the documents asks Git for its files:
-
-[source,shell]
-----
-verify_copy.sh . <work dir> <name> \
-  "git=git init -q && git add -A" \
-  "install=npm ci --prefer-offline" \
-  "check=npm run check" \
-  "pictures=git add -N -- docs/images && git diff --stat --exit-code -- docs/images"
-----
-
-The last step fails when the check replaced a picture, and, because of `git add -N`, also when the commit lacks one.
+* *Tip checks.* `verify_copy.sh . <work dir> <name>` runs those of the `tipChecks` setting.
+The first one, `git`, is necessary, because the check of the documents asks Git for its files.
+The last one, `pictures`, fails when the check replaced a picture, and, because of `git add -N`, also when the commit lacks one.
 Its log names the picture.
 `npm run check` itself passes then, and the new picture is only in the copy.
 So run `npm run pictures` in the repository, look at the picture, and commit it with the change that caused it.
-Use this step only on Windows, because the pictures look different on other systems.
-
-To check each commit of a rewritten branch, install the packages in the worktree first:
-
-[source,shell]
-----
-git -C <clone> worktree add --detach <worktree>
-(cd <worktree> && npm ci)
-export SQUASH_BUILD_CMD="npm run check"
-compile_changed.sh <clone> <worktree> <list of commits> <result file>
-----
-
-Compare the number in its last line, such as "OK: 9 of 9", with the number of commits.
-A version of the script that gives the build no input of its own checks only the first commit, because npm reads the rest of the list.
+Ignore this step on other systems than Windows, because the pictures look different there.
+* *Checking one commit.* `compile_changed.sh <clone> <worktree> <list of commits> <result file>` runs the `commitCheck` setting for each commit.
+It installs the packages first, because a new worktree has none.
 
 == Probes and sweeps
 

@@ -1,0 +1,11 @@
+{
+  "workflow": "ci.yml",
+  "facts": "docs/dbunit-skills.adoc",
+  "commitCheck": "npm ci --prefer-offline && npm run check",
+  "tipChecks": {
+    "git": "git init -q && git add -A",
+    "install": "npm ci --prefer-offline",
+    "check": "npm run check",
+    "pictures": "git add -N -- docs/images && git diff --stat --exit-code -- docs/images"
+  }
+}
