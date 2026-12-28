@@ -341,7 +341,7 @@ The card then shows the amounts of that day as unknown, or as loading until an a
 A higher `refresh_hours` makes the two hours longer: they are always one hour more than the option.
 Until the services report such hours of an earlier day, the summary for watering names them, such as "Since 10 AM yesterday", and shows their forecast apart from the last 7 and the next 3 days.
 * Snow reports arrive in the morning, or a day later.
-Until then, the card estimates the snow.
+Until then, the card estimates the snow, and shows a `~` before the amount.
 * ACIS can need 20 seconds, so the card shows the other data first.
 * The forecast ends after 14 days, because no service has a complete 15th day everywhere.
 With `days_ahead: 14`, the last day is unknown from midnight until the next update, because Open-Meteo gives at most 16 days.
