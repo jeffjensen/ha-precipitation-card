@@ -224,7 +224,9 @@ export const TEXT = {
     `${option} must have a latitude from -90 to 90 and a longitude from ` +
     "-180 to 180.",
   notPositive: (option: string) => `${option} must be a number above 0.`,
-  nothingToShow: "Turn on snow or rain: set show_snow or show_rain to true.",
+  nothingToShow:
+    "Turn on rain, snow, or the summary for watering: set show_rain, " +
+    "show_snow, or show_watering to true.",
   targetNeedsUnit: "weekly_target needs weekly_target_unit: in or mm.",
   notColdestRain: (min: number, max: number, unit: string) =>
     `coldest_rain must be a number from ${String(min)} to ${String(max)} ` +

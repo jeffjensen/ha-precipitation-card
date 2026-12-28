@@ -34,6 +34,7 @@ export interface CardView {
   /** The moment from which the forecast counts. */
   readonly forecastFrom: Date;
   readonly days: readonly DayColumn[];
+  /** Empty for a card that shows only the summary for watering. */
   readonly panels: readonly Panel[];
   /** `null` when the options leave it out. */
   readonly watering: WateringSummary | null;

@@ -167,6 +167,34 @@ describe("parseConfig", () => {
     );
   });
 
+  it.each([
+    ["show_snow", { showSnow: true, showRain: false, showWatering: false }],
+    ["show_rain", { showSnow: false, showRain: true, showWatering: false }],
+    ["show_watering", { showSnow: false, showRain: false, showWatering: true }],
+  ])("accepts a card that shows only what %s turns on", (option, expected) => {
+    const allOff = { show_snow: false, show_rain: false, show_watering: false };
+
+    const options = parseConfig({ type: TYPE, ...allOff, [option]: true });
+
+    expect(options).toMatchObject(expected);
+  });
+
+  it.each([
+    ["days_back", { days_back: 31 }],
+    ["days_ahead", { days_ahead: 15 }],
+    ["coldest_rain", { coldest_rain: 20, coldest_rain_unit: "C" }],
+  ])("ignores a wrong %s only without a chart", (option, wrong) => {
+    const read = (shown: object) =>
+      parseConfig({ type: TYPE, ...wrong, ...shown });
+    const onlySummary = { show_snow: false, show_rain: false };
+
+    expect(() => read({ show_snow: false })).toThrow(option);
+    expect(() => read({ show_rain: false })).toThrow(option);
+    expect(read(onlySummary)).toEqual(
+      parseConfig({ type: TYPE, ...onlySummary }),
+    );
+  });
+
   it("ignores the options that Home Assistant adds to every card", () => {
     const config = parseConfig({ type: TYPE, grid_options: { columns: 6 } });
 
@@ -208,8 +236,9 @@ describe("parseConfig", () => {
     [{ show_equivalents: 0 }, "show_equivalents must be true or false."],
     [{ show_watering: "no" }, "show_watering must be true or false."],
     [
-      { show_snow: false, show_rain: false },
-      "Turn on snow or rain: set show_snow or show_rain to true.",
+      { show_snow: false, show_rain: false, show_watering: false },
+      "Turn on rain, snow, or the summary for watering: set show_rain, " +
+        "show_snow, or show_watering to true.",
     ],
     [{ units: "feet" }, "units must be one of: auto, inches, metric."],
     [

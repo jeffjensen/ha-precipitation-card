@@ -230,6 +230,7 @@ describe("PrecipitationCard size", () => {
     ["no rain", { show_rain: false }, 10],
     ["no summary", { show_watering: false }, 11],
     ["only rain", { show_snow: false, show_watering: false }, 8],
+    ["only the summary", { show_snow: false, show_rain: false }, 5],
   ])("tells the dashboard the height for %s", (_name, options, rows) => {
     const card = new PrecipitationCard();
     card.setConfig({ ...CONFIG, ...options });
@@ -510,6 +511,17 @@ describe("PrecipitationCard chart", () => {
     // The summary counts the rain, although the chart does not show it.
     expect(textsOf(card, ".fact").at(0)).toBe("Last 7 days 0.95 in");
     expect(textsOf(card, ".key")).toContain(TEXT.keyEstimated);
+  });
+
+  it("can show only the watering summary", async () => {
+    const complete = await showCard();
+    const card = await showCard({
+      options: { show_snow: false, show_rain: false },
+    });
+
+    expect(findAll(card, ".chart, .keys, .readouts")).toHaveLength(0);
+    expect(textsOf(card, ".watering")).toEqual(textsOf(complete, ".watering"));
+    expect(textsOf(card, ".credits")).toEqual(textsOf(complete, ".credits"));
   });
 
   it("explains the mark of an estimate only when it uses it", async () => {
@@ -884,5 +896,22 @@ describe("PrecipitationCard updates", () => {
     await card.updateComplete;
 
     expect(textsOf(card, ".readout .title")).toEqual(["Thu, Dec 24"]);
+  });
+
+  it("forgets the chosen day when the options hide the chart", async () => {
+    const card = await showCard();
+    findDay(card, "24").click();
+    await card.updateComplete;
+
+    card.setConfig({
+      ...CONFIG,
+      show_snow: false,
+      show_rain: false,
+    } as CardConfig);
+    await card.updateComplete;
+    card.setConfig(CONFIG);
+    await card.updateComplete;
+
+    expect(textsOf(card, ".readout .title")).toEqual(["Today, Fri, Dec 25"]);
   });
 });

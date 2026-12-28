@@ -121,6 +121,43 @@ describe("createConfigForm", () => {
     expect(findField(OPTION.showSnow).visible).toBeUndefined();
   });
 
+  it.each([OPTION.daysBack, OPTION.daysAhead])(
+    "asks for %s only when the card shows rain or snow",
+    (option) => {
+      const names = fields.map(({ name }) => name);
+
+      expect(findField(option).visible).toEqual([
+        {
+          condition: "or",
+          conditions: [
+            { field: OPTION.showSnow, operator: "not_eq", value: false },
+            { field: OPTION.showRain, operator: "not_eq", value: false },
+          ],
+        },
+      ]);
+      // Otherwise, the switch would move away from the mouse that turns it off.
+      expect(names.indexOf(option)).toBeGreaterThan(
+        Math.max(
+          names.indexOf(OPTION.showSnow),
+          names.indexOf(OPTION.showRain),
+        ),
+      );
+    },
+  );
+
+  it.each([OPTION.coldestRainUnit, OPTION.coldestRain])(
+    "asks for %s only when the card shows rain or snow",
+    (option) => {
+      expect(findField(option).visible).toContainEqual({
+        condition: "or",
+        conditions: [
+          { field: OPTION.showSnow, operator: "not_eq", value: false },
+          { field: OPTION.showRain, operator: "not_eq", value: false },
+        ],
+      });
+    },
+  );
+
   it("asks for the target only when the card shows the summary", () => {
     const showsSummary = {
       field: OPTION.showWatering,
@@ -146,15 +183,13 @@ describe("createConfigForm", () => {
   });
 
   it("asks for the unit before the coldest rain, and names the default", () => {
-    expect(findField(OPTION.coldestRain).visible).toEqual([
-      {
-        condition: "or",
-        conditions: [
-          { field: OPTION.coldestRainUnit, operator: "exists" },
-          { field: OPTION.coldestRain, operator: "exists" },
-        ],
-      },
-    ]);
+    expect(findField(OPTION.coldestRain).visible).toContainEqual({
+      condition: "or",
+      conditions: [
+        { field: OPTION.coldestRainUnit, operator: "exists" },
+        { field: OPTION.coldestRain, operator: "exists" },
+      ],
+    });
     const unit = findField(OPTION.coldestRainUnit);
     expect(form.computeHelper(unit)).toContain("23°F (-5°C)");
   });

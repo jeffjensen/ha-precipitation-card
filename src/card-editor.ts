@@ -50,6 +50,12 @@ function isOn(name: string): FieldCondition {
   return { field: name, operator: "not_eq", value: false };
 }
 
+/** Holds while the card has a chart: of the rain, of the snow, or of both. */
+const SHOWS_CHART: FormCondition = {
+  condition: "or",
+  conditions: [isOn(OPTION.showSnow), isOn(OPTION.showRain)],
+};
+
 function createDropdown<T extends string>(
   values: readonly T[],
   labels: Readonly<Record<T, string>>,
@@ -131,18 +137,23 @@ function createSourcesSection(): FormSection {
         selector: createDropdown(WATER_SOURCES, waterSources),
       },
       // A report of snow also changes the rain of the day, so a card that shows
-      // only rain needs this choice too.
+      // only rain needs this choice too. A card without a chart keeps it, because
+      // it also decides whether the browser asks ACIS.
       {
         name: OPTION.snowSource,
         selector: createDropdown(SNOW_SOURCES, snowSources),
       },
       {
         name: OPTION.coldestRainUnit,
+        visible: [SHOWS_CHART],
         selector: createDropdown(TEMPERATURE_UNITS, temperatureUnits),
       },
       {
         name: OPTION.coldestRain,
-        visible: [hasUnitOrAmount(OPTION.coldestRainUnit, OPTION.coldestRain)],
+        visible: [
+          SHOWS_CHART,
+          hasUnitOrAmount(OPTION.coldestRainUnit, OPTION.coldestRain),
+        ],
         // The form cannot use other limits for Celsius, but the card checks it.
         selector: { number: { ...COLDEST_RAIN.F, step: "any", mode: "box" } },
       },
@@ -175,10 +186,12 @@ export function createConfigForm(): ConfigForm {
       },
       createSwitch(OPTION.showLocation),
       createLocationSection(),
-      createSlider(OPTION.daysBack, DAYS_BACK),
-      createSlider(OPTION.daysAhead, DAYS_AHEAD),
       createSwitch(OPTION.showRain),
       createSwitch(OPTION.showSnow),
+      // The form hides these two without a chart. Above the switches, they would
+      // move the switch that the user just turned off.
+      { ...createSlider(OPTION.daysBack, DAYS_BACK), visible: [SHOWS_CHART] },
+      { ...createSlider(OPTION.daysAhead, DAYS_AHEAD), visible: [SHOWS_CHART] },
       {
         name: OPTION.topChart,
         visible: showsBoth,

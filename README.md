@@ -61,10 +61,10 @@ The visual editor has every option. In YAML, they have these names:
 | `show_title`         | `true` or `false`             | `true`            | Shows the title.                                                      |
 | `show_location`      | `true` or `false`             | `true`            | Shows the name of the location, or its coordinates.                   |
 | `location`           | `latitude` and `longitude`    | The home location | Shows the weather of another location.                                |
+| `show_rain`          | `true` or `false`             | `true`            | Shows rain.                                                           |
+| `show_snow`          | `true` or `false`             | `true`            | Shows snow.                                                           |
 | `days_back`          | 0 to 30                       | 10                | Sets the number of days before today.                                 |
 | `days_ahead`         | 0 to 14                       | 7                 | Sets the number of days of forecast after today.                      |
-| `show_rain`          | `true` or `false`             | `true`            | Shows rain. The card needs rain, snow, or both.                       |
-| `show_snow`          | `true` or `false`             | `true`            | Shows snow.                                                           |
 | `top_chart`          | `rain` or `snow`              | `rain`            | Sets which chart is on top, and the order of the text below them.     |
 | `show_equivalents`   | `true` or `false`             | `true`            | Shows snow as rain, and rain as snow, when the card shows both.       |
 | `show_watering`      | `true` or `false`             | `true`            | Shows the summary for watering.                                       |
@@ -91,6 +91,17 @@ location:
 days_back: 14
 weekly_target: 1.5
 weekly_target_unit: in
+```
+
+A card needs rain, snow, or the summary for watering. Without rain and snow, the
+options for the days and for the coldest rain change nothing. This card shows
+only the summary, such as for a view about the garden:
+
+```yaml
+type: custom:ha-precipitation-card
+title: Watering
+show_rain: false
+show_snow: false
 ```
 
 ## Weather data
