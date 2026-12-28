@@ -24,7 +24,12 @@ const WATER = {
 
 const TEMPERATURE = {
   uom: "wmoUnit:degC",
-  values: [{ validTime: "2026-12-26T07:00:00+00:00/PT3H", value: -1.5 }],
+  values: [{ validTime: "2026-12-26T07:00:00+00:00/PT3H", value: 3 }],
+};
+
+const GRID = {
+  quantitativePrecipitation: WATER,
+  temperature: TEMPERATURE,
 };
 
 function answerWith(
@@ -42,10 +47,7 @@ useAnswers();
 
 describe("loadOfficialForecast", () => {
   it("asks where the forecast of the place is, and then for it", async () => {
-    const fetchMock = answerWith({
-      quantitativePrecipitation: WATER,
-      temperature: TEMPERATURE,
-    });
+    const fetchMock = answerWith(GRID);
 
     await loadOfficialForecast(BUFFALO);
 
@@ -56,10 +58,7 @@ describe("loadOfficialForecast", () => {
   });
 
   it("asks for a newer forecast each time, but not where it is", async () => {
-    const fetchMock = answerWith({
-      quantitativePrecipitation: WATER,
-      temperature: TEMPERATURE,
-    });
+    const fetchMock = answerWith(GRID);
 
     await loadOfficialForecast(BUFFALO);
 
@@ -68,10 +67,7 @@ describe("loadOfficialForecast", () => {
   });
 
   it("divides the water between its hours, but not the temperature", async () => {
-    answerWith({
-      quantitativePrecipitation: WATER,
-      temperature: TEMPERATURE,
-    });
+    answerWith(GRID);
 
     const { hours } = await loadOfficialForecast(BUFFALO);
 
@@ -79,29 +75,88 @@ describe("loadOfficialForecast", () => {
       {
         start: new Date("2026-12-26T08:00:00Z"),
         waterMm: 1.5,
-        temperatureC: -1.5,
+        temperatureC: 3,
+        kind: null,
       },
       {
         start: new Date("2026-12-26T09:00:00Z"),
         waterMm: 1.5,
-        temperatureC: -1.5,
+        temperatureC: 3,
+        kind: null,
       },
       {
         start: new Date("2026-12-26T10:00:00Z"),
         waterMm: null,
         temperatureC: null,
+        kind: null,
       },
     ]);
+  });
+
+  async function kindWith(...types: (string | null)[]) {
+    const value = types.map((weather) => ({ coverage: "likely", weather }));
+    const validTime = "2026-12-26T08:00:00+00:00/PT1H";
+    answerWith({
+      ...GRID,
+      quantitativePrecipitation: {
+        ...WATER,
+        values: [{ validTime, value: 3 }],
+      },
+      weather: { values: [{ validTime, value }] },
+    });
+    const { hours } = await loadOfficialForecast(BUFFALO);
+    return hours.map(({ kind }) => kind);
+  }
+
+  it.each([
+    "rain",
+    "rain_showers",
+    "drizzle",
+    "freezing_rain",
+    "freezing_drizzle",
+  ])("counts %s as rain", async (type) => {
+    expect(await kindWith(type)).toEqual(["rain"]);
+    expect(await kindWith(type, "fog")).toEqual(["rain"]);
+  });
+
+  it.each(["snow", "snow_showers", "sleet"])(
+    "counts %s as snow",
+    async (type) => {
+      expect(await kindWith(type)).toEqual(["snow"]);
+      expect(await kindWith(type, "fog")).toEqual(["snow"]);
+    },
+  );
+
+  it.each([
+    [["snow", "rain"]],
+    [["blowing_snow"]],
+    [["fog", "thunderstorms"]],
+    [[null]],
+    [[]],
+  ])("names no kind when the types are %j", async (types) => {
+    expect(await kindWith(...types)).toEqual([null]);
+  });
+
+  it.each([
+    undefined,
+    { values: "none" },
+    { values: [{ validTime: "tomorrow", value: [] }] },
+    { values: [{ validTime: "2026-12-26T08:00:00+00:00/PT2H", value: [1] }] },
+    { values: [{ validTime: "2026-12-26T08:00:00+00:00/PT2H", value: 1 }] },
+  ])("has a forecast without usable types: %j", async (weather) => {
+    answerWith({ ...GRID, weather });
+
+    const { hours } = await loadOfficialForecast(BUFFALO);
+
+    expect(hours.map(({ waterMm }) => waterMm)).toEqual([1.5, 1.5, null]);
+    expect(hours.map(({ kind }) => kind)).toEqual([null, null, null]);
   });
 
   it("reads a value that covers more than a day", async () => {
     const values = [
       { validTime: "2026-12-26T00:00:00+00:00/P1DT6H", value: 0 },
     ];
-    answerWith({
-      quantitativePrecipitation: { ...WATER, values },
-      temperature: TEMPERATURE,
-    });
+    answerWith({ ...GRID, quantitativePrecipitation: { ...WATER, values } });
 
     const { hours } = await loadOfficialForecast(BUFFALO);
 
@@ -122,10 +177,7 @@ describe("loadOfficialForecast", () => {
 
   it("names the nearest town", async () => {
     const town = { city: "Cheektowaga", state: "NY" };
-    answerWith(
-      { quantitativePrecipitation: WATER, temperature: TEMPERATURE },
-      { relativeLocation: { properties: town } },
-    );
+    answerWith(GRID, { relativeLocation: { properties: town } });
 
     await expect(loadOfficialForecast(BUFFALO)).resolves.toMatchObject({
       town: "Cheektowaga, NY",
@@ -137,10 +189,7 @@ describe("loadOfficialForecast", () => {
     { relativeLocation: null },
     { relativeLocation: { properties: { city: "Cheektowaga" } } },
   ])("has a forecast without a town for %j", async (point) => {
-    answerWith(
-      { quantitativePrecipitation: WATER, temperature: TEMPERATURE },
-      point,
-    );
+    answerWith(GRID, point);
 
     const { town, hours } = await loadOfficialForecast(BUFFALO);
 
@@ -150,8 +199,8 @@ describe("loadOfficialForecast", () => {
 
   it("does not use amounts in another unit", async () => {
     answerWith({
+      ...GRID,
       quantitativePrecipitation: { ...WATER, uom: "wmoUnit:m" },
-      temperature: TEMPERATURE,
     });
 
     await expect(loadOfficialForecast(BUFFALO)).rejects.toThrow(
@@ -165,10 +214,7 @@ describe("loadOfficialForecast", () => {
     "tomorrow/PT1H",
   ])("does not guess the time %s", async (validTime) => {
     const values = [{ validTime, value: 1 }];
-    answerWith({
-      quantitativePrecipitation: { ...WATER, values },
-      temperature: TEMPERATURE,
-    });
+    answerWith({ ...GRID, quantitativePrecipitation: { ...WATER, values } });
 
     await expect(loadOfficialForecast(BUFFALO)).rejects.toThrow(
       "Cannot read the time",

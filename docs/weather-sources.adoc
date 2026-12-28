@@ -21,6 +21,10 @@ The browser asks them directly, and none of them needs an account or a key.
 |https://www.weather.gov/[National Weather Service] for the next 3 to 8 days, then Open-Meteo
 |Open-Meteo
 
+|Rain or snow
+|National Weather Service in its forecast, or else Open-Meteo
+|Open-Meteo
+
 |Name of the nearest town
 |National Weather Service
 |None
@@ -89,11 +93,178 @@ These are weekly totals from June 1 through August 30, 2026, compared with the g
 
 The gauges of airports can be a part of the data of Iowa State, which would flatter it.
 
+=== Rain or snow
+
+The services report how much water falls, so the card must tell which hours have rain, and which have snow.
+It uses what the services themselves say:
+
+* The forecast of the National Weather Service names what falls.
+Ice pellets count as snow, and freezing rain counts as rain.
+* Open-Meteo tells it for the hours that are over, for the forecast after that of the National Weather Service, and for an hour for which that service names nothing, or both.
+Near freezing, Open-Meteo often has rain and snow in the same hour.
+The one with more water then counts for the whole hour.
+All water that is not snow counts as rain, because some models of Open-Meteo have the snow of showers in the amount of the showers too.
+
+An hour can be dry in Open-Meteo and have water in another service, and then no service says what fell.
+At 30 airports, from September 28 through December 27, 2026, Open-Meteo had no water on 133 of the 654 days on which Iowa State had some.
+For such an hour, the card uses the wet-bulb temperature, to which falling water cools the air: below 33°F (0.6°C), the water counts as snow.
+In dry air, snow can therefore fall at 38°F, and in humid air, rain can fall at 34°F.
+The card does the same for an hour that has as much rain as snow.
+
+Not every weather model that Open-Meteo chooses for a place forecasts snow.
+Open-Meteo then calls all water in air below 32°F (0°C) snow, such as in https://open-meteo.com/en/docs/metno-api[Scandinavia] and https://open-meteo.com/en/docs/jma-api[Japan].
+Outside the lower 48 states, the card therefore needs a second opinion, and uses the rain and snow of the European model ECMWF IFS too, which has snow everywhere:
+
+. When both models say rain, or both say snow, the hour has that.
+. When they do not agree, or one of them is dry, the wet-bulb temperature decides.
+
+So when both models have water, two of the three decide.
+Each of them is wrong in other places: the chosen model in Scandinavia and Japan, the European model in high valleys, which it is too coarse for, and the wet-bulb temperature at airports such as Montreal and Munich.
+The second opinion changes only the kind, and never the water or the temperature.
+When Open-Meteo breaks off its answer, or answers with an error other than too many requests, the card asks again without the European model, because that can come from this model alone.
+The wet-bulb temperature then decides.
+
+For many places, Open-Meteo chooses the European model itself, such as in Alaska, the north of Canada, Newfoundland, most of Hokkaido, Central Asia, the Andes, and New Zealand, and for the later days of the forecast also in Europe and the rest of Asia.
+The second opinion is then the first one again: the hour has what that model says, and the wet-bulb temperature decides only for an hour that is dry, or that has as much rain as snow.
+
+These comparisons are for the hours for which an airport reported rain or snow.
+They leave out the hours in which both fell.
+The first one is for forecasts for the next day, at 32 to 42°F at 12 airports, in the three winters from December 2023 through February 2026:
+
+[cols="2,1,1,1"]
+|===
+|Rule for the forecast |Wrong |Snow that counts as rain |Rain that counts as snow
+
+|Air below 35°F, as in the releases 0.9.0 and 1.0.0
+|21.6% of 1280
+|211
+|65
+
+|Wet-bulb temperature below 33°F
+|16.8%
+|109
+|106
+
+|What the forecast names, or else the wet-bulb temperature
+|10.6%
+|69
+|67
+|===
+
+These are forecasts of the National Blend of Models, from which the forecasters of the National Weather Service start.
+The comparison does not include their own forecast, and the card asks Open-Meteo before it uses the wet-bulb temperature.
+
+The second one is for the data of Open-Meteo, at 42°F or colder at 30 airports in the lower 48 states, of which 17 are higher than 2,600 ft (800 m).
+It has the share of the hours that a rule gets wrong, and the share of the water in them:
+
+[cols="3,1,1,1,1"]
+|===
+|Rule for the data of Open-Meteo |Hours, fall of 2026 |Water, fall of 2026 |Hours, three winters |Water, three winters
+
+|Air below 35°F, as in the releases 0.9.0 and 1.0.0
+|9.0% of 2,050
+|6.6%
+|8.0% of 21,224
+|11.1%
+
+|Wet-bulb temperature below 33°F
+|9.8%
+|11.5%
+|7.9%
+|11.5%
+
+|What Open-Meteo says, or else the wet-bulb temperature
+|8.0%
+|6.9%
+|7.8%
+|6.6%
+|===
+
+The fall is from September 28 through December 28, 2026, and the winters are those of the first comparison.
+For the winters, Open-Meteo calls about 30% of the water in air below 27°F (-3°C) rain, which is wrong.
+Its newer data does not have this mistake.
+
+The third one has the share of the water that a rule gets wrong at 42°F or colder outside the lower 48 states, in the same fall and winters.
+Like the second one, it is only for hours that are over.
+The first two columns are for airports whose model forecasts snow, and the last two for airports in Norway, Sweden, Finland, Latvia, and Japan, whose model does not:
+
+[cols="3,1,1,1,1"]
+|===
+|Rule |17 airports, fall of 2026 |7 of them, three winters |6 airports, fall of 2026 |The same, three winters
+
+|Air below 35°F, as in the releases 0.9.0 and 1.0.0
+|10.4%
+|13.9%
+|4.5%
+|4.5%
+
+|Wet-bulb temperature below 33°F
+|7.4%
+|9.6%
+|3.7%
+|3.1%
+
+|What Open-Meteo says with the model that it chooses
+|5.5%
+|8.0%
+|15.4%
+|13.5%
+
+|What the European model says, or else the wet-bulb temperature
+|5.3%
+|6.7%
+|3.9%
+|3.9%
+
+|What both models say, or else the wet-bulb temperature
+|3.9%
+|5.5%
+|3.9%
+|3.8%
+|===
+
+The last one tests the same rules at 44 other airports outside the lower 48 states, whose reports had no part in the choice of the rule.
+It has the months from November 2025 through March 2026, and for 4 airports in the south, June through September 2026.
+A day is plainly wrong when it has at least 0.2 inches of water, and more than half of it counts as the wrong kind:
+
+[cols="3,1,1"]
+|===
+|Rule |Wrong |Plainly wrong days
+
+|Air below 35°F, as in the releases 0.9.0 and 1.0.0
+|11.1%
+|37
+
+|Wet-bulb temperature below 33°F
+|8.6%
+|27
+
+|What Open-Meteo says with the model that it chooses
+|9.9%
+|24
+
+|What the European model says, or else the wet-bulb temperature
+|8.2%
+|21
+
+|What both models say, or else the wet-bulb temperature
+|7.2%
+|13
+|===
+
+At 9 of the 44 airports, Open-Meteo chooses the European model itself.
+There, the last rule gets 11.0% of the water wrong, and the wet-bulb temperature 9.6%.
+The wet-bulb temperature is better there only because of Juneau: at the other 8 of the 9 together, the last rule gets 6.3% wrong, and the wet-bulb temperature 10.1%.
+At the other 35 of the 44, the last rule gets 4.9% wrong.
+
+The card does not use the amounts of rain and snow of Open-Meteo as they are, or its weather code.
+In the fall of 2026, they gave 9.7% and 15.9% of the water to the wrong kind.
+
 === Snow forecast
 
 These are forecasts for the next day from December 1, 2025 through February 28, 2026, compared with the reports of 6 airports.
 On 96 days, at least 1 inch of snow fell.
-The card calculates the snow from water and temperature, so the table does the same:
+The table calculates the snow from the water, and from the air temperature as in the releases 0.9.0 and 1.0.0:
 
 [cols="2,1,1,1"]
 |===
@@ -111,7 +282,7 @@ Those of the National Blend missed by 1.65 inches on the same days, and those of
 
 === Snow reports
 
-Without a report, the card estimates the snow from the water of the day and the temperature.
+Without a report, the card estimates the snow from the water of the day and the temperatures.
 A report is better only when the station is near.
 These are the reports of volunteers near 4 airports in the same winter, and the estimates for the airports, both compared with the snow at the airports:
 
@@ -126,6 +297,10 @@ These are the reports of volunteers near 4 airports in the same winter, and the 
 |===
 
 The gauges of airports can flatter the estimate, because they can be a part of the data of Iowa State.
+
+These estimates tell snow from rain by the air temperature, as in the releases 0.9.0 and 1.0.0.
+How the card tells them apart changes the depth of the snow only a little.
+On 331 snowy days in three winters at 12 airports, the estimate missed by 1.47 inches with the air temperature, and by 1.45 inches with the wet-bulb temperature.
 
 Most volunteers report in the morning what fell in the 24 hours before, so the card counts a morning report for the day before.
 Up to 5 km from the airports, the reports then saw 51 of 68 snowy days, and only 32 with the date of the report.

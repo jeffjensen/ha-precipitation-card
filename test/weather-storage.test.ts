@@ -49,7 +49,7 @@ describe("WeatherStorage", () => {
 
   it("makes room by removing old and broken weather, but nothing else", () => {
     storage.write(BUFFALO, WEATHER);
-    localStorage.setItem("ha-precipitation-card:weather:2:broken", "{");
+    localStorage.setItem("ha-precipitation-card:weather:3:broken", "{");
     localStorage.setItem("selectedTheme", "dark");
 
     vi.setSystemTime(SAMPLE_NOW.getTime() + 8 * DAY_MS);
@@ -57,13 +57,13 @@ describe("WeatherStorage", () => {
 
     const keys = Object.keys(localStorage).sort();
     expect(keys).toEqual([
-      `ha-precipitation-card:weather:2:${DENVER}`,
+      `ha-precipitation-card:weather:3:${DENVER}`,
       "selectedTheme",
     ]);
   });
 
   it("removes what an earlier version of the card kept", () => {
-    const earlier = `ha-precipitation-card:weather:1:${BUFFALO}`;
+    const earlier = `ha-precipitation-card:weather:2:${BUFFALO}`;
     storage.write(BUFFALO, WEATHER);
     const stored = localStorage.getItem(localStorage.key(0) ?? "") ?? "";
     localStorage.setItem(earlier, stored);
@@ -71,12 +71,12 @@ describe("WeatherStorage", () => {
     storage.write(BUFFALO, WEATHER);
 
     expect(Object.keys(localStorage)).toEqual([
-      `ha-precipitation-card:weather:2:${BUFFALO}`,
+      `ha-precipitation-card:weather:3:${BUFFALO}`,
     ]);
   });
 
   it("ignores broken weather", () => {
-    localStorage.setItem(`ha-precipitation-card:weather:2:${BUFFALO}`, "{}");
+    localStorage.setItem(`ha-precipitation-card:weather:3:${BUFFALO}`, "{}");
 
     expect(storage.read(BUFFALO)).toBeNull();
   });

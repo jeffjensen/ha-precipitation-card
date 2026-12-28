@@ -8,7 +8,7 @@ export class RequestError extends Error {
   override readonly name = "RequestError";
 
   /**
-   * @param status the HTTP status, or `null` when no answer came
+   * @param status the HTTP status, or `null` when no answer came in time
    */
   constructor(
     message: string,
@@ -33,13 +33,10 @@ export async function requestJson(
 ): Promise<unknown> {
   // Without the query, because the address can have the user's location.
   const service = url.host;
+  const signal = AbortSignal.timeout(timeoutMs);
   let response: Response;
-  let text: string;
   try {
-    const signal = AbortSignal.timeout(timeoutMs);
     response = await fetch(url, { signal, cache });
-    // The text of an error can break off, and nobody needs it.
-    text = response.ok ? await response.text() : "";
   } catch (error) {
     throw new RequestError(`${service} did not answer.`, null, {
       cause: error,
@@ -47,10 +44,20 @@ export async function requestJson(
   }
   const { ok, status } = response;
   if (!ok) {
-    // This frees the connection. It fails when the answer already broke off.
+    // Nobody needs the text of an error, and it can break off. This frees the
+    // connection, and fails when the answer already broke off.
     response.body?.cancel().catch(() => undefined);
     const message = `${service} answered with the error ${String(status)}.`;
     throw new RequestError(message, status);
+  }
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (error) {
+    // A service can fail after it sent the status, and then breaks off.
+    const statusInTime = signal.aborted ? null : status;
+    const message = `${service} did not finish its answer.`;
+    throw new RequestError(message, statusInTime, { cause: error });
   }
   try {
     return JSON.parse(text) as unknown;

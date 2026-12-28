@@ -122,12 +122,13 @@ function useSnowReport(
   // rain is at most what usual snow leaves, and at least what wet snow leaves.
   const mostMm = Math.max(0, waterMm - snowWaterMm(snowCm));
   const leastMm = Math.max(0, waterMm - mostSnowWaterMm(snowCm));
-  // When it is too cold for rain, the station missed some of the snow.
-  const possibleMm = mostRainMm(waterMm, hours, coldestRainC) ?? leastMm;
-  const lowerLimitMm = Math.min(leastMm, possibleMm);
-  // Without a temperature, there is no estimate of the rain.
+  // When no hour tells rain from snow, there is no estimate of the rain.
   const estimatedMm = estimate.rainMm ?? mostMm;
-  const rainMm = Math.min(Math.max(estimatedMm, lowerLimitMm), mostMm);
+  const likelyMm = Math.min(Math.max(estimatedMm, leastMm), mostMm);
+  // When it is too cold for rain, the station missed some of the snow. The
+  // weather model can still call such water rain.
+  const possibleMm = mostRainMm(waterMm, hours, coldestRainC) ?? likelyMm;
+  const rainMm = Math.min(likelyMm, possibleMm);
   return { ...report, rainMm };
 }
 

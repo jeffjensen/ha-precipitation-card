@@ -468,6 +468,7 @@ describe("PrecipitationCard chart", () => {
       ...hour,
       waterMm: 0.002,
       temperatureC: -5,
+      kind: "snow" as const,
     }));
     const card = await showCard({
       readings: {

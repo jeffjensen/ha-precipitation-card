@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { RequestError, requestJson } from "../../src/sources/json-request";
-import { answerRequests, json, useAnswers } from "./answers";
+import { answerRequests, breakOff, json, useAnswers } from "./answers";
 
 const URL_WITH_PLACE = new URL("https://weather.example/data?latitude=42.94");
 
@@ -97,6 +97,32 @@ describe("requestJson", () => {
     const error = await failureOf(requestJson(URL_WITH_PLACE, 1000));
     expect(error.status).toBe(503);
     expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("reports the status of an answer that breaks off", async () => {
+    answerRequests(() => breakOff('{"rain":'));
+
+    const error = await failureOf(requestJson(URL_WITH_PLACE, 1000));
+    expect(error.message).toBe("weather.example did not finish its answer.");
+    expect(error.status).toBe(200);
+    expect(error.cause).toBeInstanceOf(Error);
+  });
+
+  it("reports no status when the answer does not end in time", async () => {
+    answerRequests((_url, { signal }) => {
+      const body = new ReadableStream({
+        start(controller) {
+          signal?.addEventListener("abort", () => {
+            controller.error(new Error("Stopped"));
+          });
+        },
+      });
+      return new Response(body);
+    });
+
+    const error = await failureOf(requestJson(URL_WITH_PLACE, 10));
+    expect(error.message).toBe("weather.example did not finish its answer.");
+    expect(error.status).toBeNull();
   });
 
   it("reports an answer that is not JSON", async () => {
