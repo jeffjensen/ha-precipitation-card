@@ -11,13 +11,16 @@ There is no Java code, no `pom.xml`, no `changes.xml`, no database, and no docum
 * *GitHub.* The scripts look for a repository of `dbunit`.
 Pass `--gh-repo jeffjensen/ha-precipitation-card` to each script that reads or changes GitHub.
 * *Layout.* `src` has the card, `test` has its tests, and `scripts` has the build and the check of the documents.
-* *Releases.* There is none yet, so no code counts as released, and the base of a branch is its fork point from `main`.
-The release tags will be `<x.y.z>`, without a prefix.
+* *Releases.* The release tags are `<x.y.z>`, such as `0.9.0`, without a prefix.
 See link:development.adoc#_make_a_release[Make a release] for the steps, and for a patch of an older version.
-Minor releases will come from `main`, and patch releases from `releases/<x.y>.x`.
+Minor releases come from `main`, and patch releases from `releases/<x.y>.x`.
 * *Issues.* The labels are the default ones of GitHub, and there are no milestones and no project board yet.
 `create_issue.py` stops without an open milestone, so ask the maintainer before the first issue.
-`issue_status.py` stops without a release tag, so check the issues by hand until the first release.
+The scripts for issues find only release tags with a prefix, such as `dbunit-3.6.0`, so for them no code here is released.
+Pass `--milestone` to `create_issue.py`.
+For a bug, it also names the commits of the wrong lines: when `git tag --contains <commit>` shows a release for one of them, pass `--no-release-check` too.
+`issue_context.py` says "in no release" for every commit, so use `git tag --contains` there as well.
+`issue_status.py` stops, so check the issues by hand.
 
 == The checks
 
