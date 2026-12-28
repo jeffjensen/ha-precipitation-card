@@ -1,8 +1,8 @@
 /**
- * Splits water into rain and snow by temperature. The weather services report
- * total water, so without the split, melted snow would also count as rain.
+ * Splits water into rain and snow. The weather services report total water, so
+ * without the split, melted snow would also count as rain.
  */
-import type { HourlyWeather } from "./precipitation";
+import type { HourlyWeather, PrecipitationKind } from "./precipitation";
 
 /** Rain and snow, or `null` for both when nobody can tell them apart. */
 export interface RainAndSnow {
@@ -25,51 +25,53 @@ const SNOW_RATIOS: readonly SnowRatio[] = [
   { belowF: 20, ratio: 20 },
   { belowF: 28, ratio: 15 },
   { belowF: 34, ratio: 10 },
-  { belowF: 35, ratio: 5 },
 ];
+
+/** Warmer snow is wet. */
+const WET_SNOW_RATIO = 5;
 
 /**
  * The usual ratio, where the temperature gives none: a snow report has no
- * temperature, and the air is too warm when it rains.
+ * temperature, and that of rain does not tell how deep it would be as snow.
  */
 const USUAL_RATIO = 10;
 
 const MM_PER_CM = 10;
 
-/** Converts to a hundredth of a degree, so that 35°F stays exactly 35. */
+/** Converts to a hundredth of a degree, so that 34°F stays exactly 34. */
 function toFahrenheit(celsius: number): number {
   const fahrenheit = (celsius * 9) / 5 + 32;
   return Math.round(fahrenheit * 100) / 100;
 }
 
-/** Returns 0 when it is too warm for snow. */
-function snowRatio(temperatureC: number): number {
+function snowRatio(temperatureC: number | null): number {
+  if (temperatureC === null) {
+    return USUAL_RATIO;
+  }
   const temperatureF = toFahrenheit(temperatureC);
   const match = SNOW_RATIOS.find(({ belowF }) => temperatureF < belowF);
-  return match?.ratio ?? 0;
+  return match?.ratio ?? WET_SNOW_RATIO;
 }
 
-/** The water of an hour whose temperature is known. */
+/** The part of an amount of water that belongs to an hour. */
 interface WaterShare {
   readonly waterMm: number;
-  readonly temperatureC: number;
+  readonly temperatureC: number | null;
+  readonly kind: PrecipitationKind | null;
 }
 
 /**
- * Divides an amount of water among the hours with a temperature. Each one gets
- * its share of their water, or all get the same when they show no water.
+ * Divides an amount of water among the hours. Each one gets its share of their
+ * water, or all get the same when they show no water.
  */
 function shareWater(
   waterMm: number,
   hours: readonly HourlyWeather[],
 ): WaterShare[] {
-  const known = hours.flatMap(({ waterMm: hourlyMm, temperatureC }) =>
-    temperatureC === null ? [] : [{ weight: hourlyMm ?? 0, temperatureC }],
-  );
-  const totalWeight = sumOf(known.map(({ weight }) => weight));
-  return known.map(({ weight, temperatureC }) => {
-    const share = totalWeight === 0 ? 1 / known.length : weight / totalWeight;
-    return { waterMm: waterMm * share, temperatureC };
+  const totalMm = sumOf(hours.map((hour) => hour.waterMm ?? 0));
+  return hours.map(({ waterMm: hourlyMm, temperatureC, kind }) => {
+    const share = totalMm === 0 ? 1 / hours.length : (hourlyMm ?? 0) / totalMm;
+    return { waterMm: waterMm * share, temperatureC, kind };
   });
 }
 
@@ -79,8 +81,7 @@ function sumOf(values: readonly number[]): number {
 
 /** Returns the most water that a depth of snow can have, when it is wet. */
 export function mostSnowWaterMm(snowCm: number): number {
-  const wettest = Math.min(...SNOW_RATIOS.map(({ ratio }) => ratio));
-  return (snowCm * MM_PER_CM) / wettest;
+  return (snowCm * MM_PER_CM) / WET_SNOW_RATIO;
 }
 
 /** Returns the water that a depth of snow usually has. */
@@ -107,19 +108,19 @@ export function splitWater(
   if (waterMm === 0) {
     return { rainMm: 0, snowCm: 0 };
   }
-  const shares = shareWater(waterMm, hours);
+  const hoursWithKind = hours.filter(({ kind }) => kind !== null);
+  const shares = shareWater(waterMm, hoursWithKind);
   if (shares.length === 0) {
     return { rainMm: null, snowCm: null };
   }
 
-  const parts = shares.map((share) => ({
-    waterMm: share.waterMm,
-    ratio: snowRatio(share.temperatureC),
-  }));
-  const rain = parts.filter(({ ratio }) => ratio === 0);
-  const snowDepthsMm = parts.map((part) => part.waterMm * part.ratio);
+  const rain = shares.filter(({ kind }) => kind === "rain");
+  const snow = shares.filter(({ kind }) => kind === "snow");
+  const snowDepthsMm = snow.map(
+    (share) => share.waterMm * snowRatio(share.temperatureC),
+  );
   return {
-    rainMm: sumOf(rain.map((part) => part.waterMm)),
+    rainMm: sumOf(rain.map((share) => share.waterMm)),
     snowCm: sumOf(snowDepthsMm) / MM_PER_CM,
   };
 }
@@ -136,13 +137,14 @@ export function mostRainMm(
   hours: readonly HourlyWeather[],
   coldestRainC: number,
 ): number | null {
-  const shares = shareWater(waterMm, hours);
-  if (shares.length === 0) {
+  const known = hours.filter(({ temperatureC }) => temperatureC !== null);
+  if (known.length === 0) {
     return null;
   }
   const coldestF = toFahrenheit(coldestRainC);
-  const warm = shares.filter(
-    ({ temperatureC }) => toFahrenheit(temperatureC) >= coldestF,
+  const warm = shareWater(waterMm, known).filter(
+    ({ temperatureC }) =>
+      temperatureC !== null && toFahrenheit(temperatureC) >= coldestF,
   );
   return sumOf(warm.map((share) => share.waterMm));
 }

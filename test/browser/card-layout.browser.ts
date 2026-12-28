@@ -34,6 +34,7 @@ function createWetReadings(): Readings {
     start: new Date(start + index * HOUR_MS),
     waterMm: 1.5 + (Math.floor(index / 24) % 5) / 10,
     temperatureC: index % 24 < 12 ? -10 : 8,
+    kind: index % 24 < 12 ? "snow" : "rain",
   }));
   return {
     ...SAMPLE_READINGS,

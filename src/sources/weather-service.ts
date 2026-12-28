@@ -5,7 +5,7 @@
  * @see https://www.weather.gov/documentation/services-web-api
  */
 import type { Coordinates } from "../config";
-import type { HourlyWeather } from "../precipitation";
+import type { HourlyWeather, PrecipitationKind } from "../precipitation";
 import {
   asAmount,
   asObject,
@@ -29,6 +29,23 @@ const HOURS_PER_DAY = 24;
  */
 const FORECAST_CACHE: RequestCache = "no-cache";
 
+/**
+ * What the service calls the water that falls. It has other types too, such as
+ * `fog`, or `blowing_snow` for snow that already lies on the ground.
+ *
+ * @see https://api.weather.gov/openapi.json
+ */
+const KIND_OF_TYPE: ReadonlyMap<unknown, PrecipitationKind> = new Map([
+  ["drizzle", "rain"],
+  ["freezing_drizzle", "rain"],
+  ["freezing_rain", "rain"],
+  ["rain", "rain"],
+  ["rain_showers", "rain"],
+  ["sleet", "snow"],
+  ["snow", "snow"],
+  ["snow_showers", "snow"],
+]);
+
 /** A duration of whole days and hours, such as `P1DT6H`. */
 const DURATION = /^P(?:(\d+)D)?(?:T(\d+)H)?$/;
 
@@ -40,13 +57,16 @@ export interface OfficialForecast {
 }
 
 /** One value of the forecast, which holds for one or more hours. */
-interface ForecastValue {
+interface ForecastValue<T> {
   readonly startMs: number;
   readonly hours: number;
-  readonly value: number | null;
+  readonly value: T;
 }
 
-function readValue(json: unknown): ForecastValue {
+function readValue<T>(
+  json: unknown,
+  convert: (value: unknown) => T,
+): ForecastValue<T> {
   const entry = asObject(json, "of a value");
   const [start = "", duration = ""] = readString(entry, "validTime").split("/");
   const startMs = Date.parse(start);
@@ -55,17 +75,19 @@ function readValue(json: unknown): ForecastValue {
   if (Number.isNaN(startMs) || length === 0) {
     throw new Error(`Cannot read the time ${start}/${duration}.`);
   }
-  return { startMs, hours: length, value: asAmount(entry.value) };
+  return { startMs, hours: length, value: convert(entry.value) };
 }
 
-/** Reads one kind of value, and checks its unit. */
-function readValues(
+/** Reads the amounts of one name, and checks their unit. */
+function readAmounts(
   grid: JsonObject,
   name: string,
   unit: string,
-): ForecastValue[] {
+): ForecastValue<number | null>[] {
   const layer = readObject(grid, name);
-  const values = readArray(layer, "values").map(readValue);
+  const values = readArray(layer, "values").map((value) =>
+    readValue(value, asAmount),
+  );
   // A forecast without values also has no unit.
   if (values.length > 0 && layer.uom !== unit) {
     throw new Error(`The Weather Service gave ${name} in another unit.`);
@@ -73,8 +95,44 @@ function readValues(
   return values;
 }
 
-function hoursOf({ startMs, hours }: ForecastValue): number[] {
+function hoursOf({ startMs, hours }: ForecastValue<unknown>): number[] {
   return Array.from({ length: hours }, (_, index) => startMs + index * HOUR_MS);
+}
+
+/** Lists the value of each hour by its start. */
+function valuesByHour<T>(
+  values: readonly ForecastValue<T>[],
+): ReadonlyMap<number, T> {
+  return new Map(
+    values.flatMap((entry) =>
+      hoursOf(entry).map((time) => [time, entry.value] as const),
+    ),
+  );
+}
+
+/** Returns `null` when the types name no kind, or both. */
+function readKind(types: unknown): PrecipitationKind | null {
+  const kinds = (Array.isArray(types) ? types : []).flatMap(
+    (type) => KIND_OF_TYPE.get(asObject(type, "of a type").weather) ?? [],
+  );
+  const [kind = null, ...otherKinds] = new Set(kinds);
+  return otherKinds.length === 0 ? kind : null;
+}
+
+/**
+ * Lists the kind that the service names for each hour. Open-Meteo also tells
+ * rain from snow, so nothing fails here.
+ */
+function readKinds(
+  grid: JsonObject,
+): ReadonlyMap<number, PrecipitationKind | null> {
+  try {
+    const layer = readObject(grid, "weather");
+    const values = readArray(layer, "values");
+    return valuesByHour(values.map((value) => readValue(value, readKind)));
+  } catch {
+    return new Map();
+  }
 }
 
 /** The forecast is good without the name of a town, so nothing fails here. */
@@ -102,19 +160,18 @@ export async function loadOfficialForecast({
   const gridJson = await requestJson(gridUrl, TIMEOUT_MS, FORECAST_CACHE);
   const grid = readObject(asObject(gridJson, "of a forecast"), "properties");
 
-  const water = readValues(grid, "quantitativePrecipitation", "wmoUnit:mm");
-  const temperatures = readValues(grid, "temperature", "wmoUnit:degC");
-  const temperatureAt = new Map(
-    temperatures.flatMap((entry) =>
-      hoursOf(entry).map((time) => [time, entry.value] as const),
-    ),
+  const water = readAmounts(grid, "quantitativePrecipitation", "wmoUnit:mm");
+  const temperatureAt = valuesByHour(
+    readAmounts(grid, "temperature", "wmoUnit:degC"),
   );
+  const kindAt = readKinds(grid);
   const hours = water.flatMap((entry) =>
-    hoursOf(entry).map((time) => ({
+    hoursOf(entry).map((time): HourlyWeather => ({
       start: new Date(time),
       // The value is the water of all its hours together.
       waterMm: entry.value === null ? null : entry.value / entry.hours,
       temperatureC: temperatureAt.get(time) ?? null,
+      kind: kindAt.get(time) ?? null,
     })),
   );
   return { town: readTown(office), hours };

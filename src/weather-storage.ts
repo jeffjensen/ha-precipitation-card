@@ -2,13 +2,17 @@
  * Keeps the last weather of each place in the browser, so that the card shows
  * it at once after a reload, and asks the services less often.
  */
-import type { HourlyWeather, Readings } from "./precipitation";
+import type {
+  HourlyWeather,
+  PrecipitationKind,
+  Readings,
+} from "./precipitation";
 import type { Weather } from "./weather-loader";
 
 const KEY_FAMILY = "ha-precipitation-card:weather:";
 
 /** The number changes with the form of the data, so that no card misreads it. */
-const KEY_PREFIX = `${KEY_FAMILY}2:`;
+const KEY_PREFIX = `${KEY_FAMILY}3:`;
 
 /** The weather of a place that no card shows any more is of no use. */
 const MAX_AGE_MS = 7 * 24 * 3_600_000;
@@ -18,6 +22,7 @@ type StoredHour = readonly [
   startMs: number,
   waterMm: number | null,
   temperatureC: number | null,
+  kind: PrecipitationKind | null,
 ];
 
 type StoredAmounts = readonly (readonly [date: string, amount: number])[];
@@ -33,11 +38,11 @@ interface StoredWeather extends Omit<Weather, "loadedAt" | "readings"> {
 }
 
 function packHour(hour: HourlyWeather): StoredHour {
-  return [hour.start.getTime(), hour.waterMm, hour.temperatureC];
+  return [hour.start.getTime(), hour.waterMm, hour.temperatureC, hour.kind];
 }
 
-function unpackHour([startMs, waterMm, temperatureC]: StoredHour) {
-  return { start: new Date(startMs), waterMm, temperatureC };
+function unpackHour([startMs, waterMm, temperatureC, kind]: StoredHour) {
+  return { start: new Date(startMs), waterMm, temperatureC, kind };
 }
 
 function pack({ loadedAt, readings, ...rest }: Weather): StoredWeather {

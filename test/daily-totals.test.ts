@@ -24,6 +24,14 @@ interface Weather {
   readonly temperatureC: number | null;
 }
 
+/** In these tests, it rains at 2°C or warmer. */
+function kindOf({ temperatureC }: Weather): HourlyWeather["kind"] {
+  if (temperatureC === null) {
+    return null;
+  }
+  return temperatureC < 2 ? "snow" : "rain";
+}
+
 /** Repeats the same weather for a number of hours. */
 function hoursFrom(
   start: string,
@@ -34,6 +42,7 @@ function hoursFrom(
   return Array.from({ length: count }, (_, index) => ({
     start: new Date(first + index * HOUR_MS),
     ...weather,
+    kind: kindOf(weather),
   }));
 }
 
@@ -309,6 +318,20 @@ describe("dailyPrecipitation", () => {
       expect(observed?.rainMm).toBe(0);
     },
   );
+
+  it("does not believe in rain that is colder than the coldest rain", () => {
+    // The weather model can name rain in any air.
+    const hours = hoursFrom("2026-12-24T05:00:00Z", 24, {
+      waterMm: 0.5,
+      temperatureC: -10,
+    });
+    const { observed } = calculateDay(YESTERDAY, {
+      observedHours: hours.map((hour) => ({ ...hour, kind: "rain" as const })),
+      measuredSnowCm: new Map([[YESTERDAY, 1]]),
+    });
+
+    expect(observed?.rainMm).toBe(0);
+  });
 
   it("counts only the hours that are warm enough for freezing rain", () => {
     const { observed } = calculateDay(YESTERDAY, {

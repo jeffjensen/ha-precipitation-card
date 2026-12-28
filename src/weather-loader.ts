@@ -80,7 +80,8 @@ function mergeForecast(
       return modelHour;
     }
     const temperatureC = hour.temperatureC ?? modelHour.temperatureC;
-    return { ...hour, temperatureC };
+    const kind = hour.kind ?? modelHour.kind;
+    return { ...hour, temperatureC, kind };
   });
 }
 

@@ -1,5 +1,5 @@
 /**
- * Tests the split of water into rain and snow by temperature.
+ * Tests the split of water into rain and snow.
  */
 import { describe, expect, it } from "vitest";
 
@@ -18,9 +18,10 @@ function toCelsius(fahrenheit: number): number {
 function hour(
   waterMm: number | null,
   fahrenheit: number | null,
+  kind: HourlyWeather["kind"] = (fahrenheit ?? 0) < 35 ? "snow" : "rain",
 ): HourlyWeather {
   const temperatureC = fahrenheit === null ? null : toCelsius(fahrenheit);
-  return { start: new Date(0), waterMm, temperatureC };
+  return { start: new Date(0), waterMm, temperatureC, kind };
 }
 
 describe("snowWaterMm", () => {
@@ -39,8 +40,7 @@ describe("mostSnowWaterMm", () => {
 
 describe("splitWater", () => {
   it.each([
-    ["35°F is rain", 35, 0],
-    ["just below 35°F is wet snow", 34.9, 5],
+    ["40°F is wet snow", 40, 5],
     ["34°F is wet snow", 34, 5],
     ["just below 34°F is average snow", 33.9, 10],
     ["28°F is average snow", 28, 10],
@@ -48,12 +48,19 @@ describe("splitWater", () => {
     ["20°F is dry snow", 20, 15],
     ["just below 20°F is powder", 19.9, 20],
     ["-20°F is powder", -20, 20],
-  ])("%s", (_name, fahrenheit, ratio) => {
-    const { rainMm, snowCm } = splitWater(10, [hour(10, fahrenheit)]);
+  ])("snow at %s", (_name, fahrenheit, ratio) => {
+    const { rainMm, snowCm } = splitWater(10, [hour(10, fahrenheit, "snow")]);
 
     // 10 mm of water is 1 cm, so the depth in cm is the ratio itself.
     expect(snowCm).toBeCloseTo(ratio);
-    expect(rainMm).toBeCloseTo(ratio === 0 ? 10 : 0);
+    expect(rainMm).toBe(0);
+  });
+
+  it.each([50, 34, 25])("counts rain at %i°F as rain", (fahrenheit) => {
+    const { rainMm, snowCm } = splitWater(10, [hour(10, fahrenheit, "rain")]);
+
+    expect(rainMm).toBeCloseTo(10);
+    expect(snowCm).toBe(0);
   });
 
   it("counts only the rain part of a mixed day as rain", () => {
@@ -83,8 +90,17 @@ describe("splitWater", () => {
     expect(snowCm).toBeCloseTo(6);
   });
 
-  it("ignores the hours without a temperature", () => {
-    const hours = [hour(5, null), hour(1, 40), hour(1, 30)];
+  it("takes snow without a temperature for usual snow, and still counts rain", () => {
+    const hours = [hour(5, null, "rain"), hour(2, null, "snow"), hour(1, 25)];
+
+    const { rainMm, snowCm } = splitWater(8, hours);
+
+    expect(rainMm).toBeCloseTo(5);
+    expect(snowCm).toBeCloseTo(2 + 1.5);
+  });
+
+  it("ignores the hours that can be rain or snow", () => {
+    const hours = [hour(5, 34, null), hour(1, 40), hour(1, 30)];
 
     const { rainMm, snowCm } = splitWater(8, hours);
 
@@ -92,10 +108,11 @@ describe("splitWater", () => {
     expect(snowCm).toBeCloseTo(4);
   });
 
-  it("does not guess when no hour has a temperature", () => {
+  it("does not guess when no hour tells rain from snow", () => {
     const unknown = { rainMm: null, snowCm: null };
 
-    expect(splitWater(8, [hour(8, null)])).toEqual(unknown);
+    expect(splitWater(8, [hour(8, null, null)])).toEqual(unknown);
+    expect(splitWater(8, [hour(8, 34, null)])).toEqual(unknown);
     expect(splitWater(8, [])).toEqual(unknown);
   });
 

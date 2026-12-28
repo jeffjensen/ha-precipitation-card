@@ -7,11 +7,16 @@
  */
 import type { CalendarDate } from "./calendar";
 
+/** Snow includes ice pellets, and rain includes freezing rain. */
+export type PrecipitationKind = "rain" | "snow";
+
 /** The weather of the hour that begins at `start`. */
 export interface HourlyWeather {
   readonly start: Date;
   readonly waterMm: number | null;
   readonly temperatureC: number | null;
+  /** What the water of the hour falls as, or `null` when nobody can tell. */
+  readonly kind: PrecipitationKind | null;
 }
 
 /**

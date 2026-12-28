@@ -27,8 +27,9 @@ function hour(
   time: string,
   waterMm: number | null,
   temperatureC: number | null,
+  kind: HourlyWeather["kind"] = temperatureC === null ? null : "snow",
 ): HourlyWeather {
-  return { start: new Date(time), waterMm, temperatureC };
+  return { start: new Date(time), waterMm, temperatureC, kind };
 }
 
 const MODEL_HOURS = [
@@ -132,7 +133,8 @@ describe("WeatherLoader in the lower 48 states", () => {
         observedWaterMm: WATER,
         measuredSnowCm: SNOW,
         forecastHours: [
-          // The official amount, with the temperature that it does not have.
+          // The official amount, with the temperature and the kind that it does
+          // not have.
           hour("2026-12-26T16:00:00Z", 20, -2),
           // Hours without an official amount.
           MODEL_HOURS[2],
@@ -145,8 +147,9 @@ describe("WeatherLoader in the lower 48 states", () => {
     });
   });
 
-  it("uses the temperature of the official forecast", async () => {
-    const official = hour("2026-12-26T17:00:00Z", 30, 9);
+  it("uses the temperature and the kind of the official forecast", async () => {
+    // Freezing rain, so that the temperature does not suggest the kind.
+    const official = hour("2026-12-26T17:00:00Z", 30, -9, "rain");
     const sources = createSources();
     sources.loadForecast.mockResolvedValue({ town: null, hours: [official] });
 
@@ -157,6 +160,16 @@ describe("WeatherLoader in the lower 48 states", () => {
       official,
       MODEL_HOURS[3],
     ]);
+  });
+
+  it("asks Open-Meteo for the kind that the forecast does not name", async () => {
+    const official = hour("2026-12-26T17:00:00Z", 30, 9, null);
+    const sources = createSources();
+    sources.loadForecast.mockResolvedValue({ town: null, hours: [official] });
+
+    const { readings } = await loadLast(sources);
+
+    expect(readings.forecastHours[1]).toEqual({ ...official, kind: "snow" });
   });
 
   it("counts an hour as forecast until the services have it", async () => {

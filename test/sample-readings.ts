@@ -28,6 +28,9 @@ interface DayTemperature {
   readonly temperatureC: number;
 }
 
+/** The invented air is humid, so it rains at 35°F. */
+const RAIN_FROM_C = 5 / 3;
+
 /** The days count from today, so yesterday is -1. */
 const TEMPERATURES: readonly DayTemperature[] = [
   { day: -10, temperatureC: 6 },
@@ -95,10 +98,12 @@ function createHour(
   );
   // The afternoon is warmer than the night, so some days are mixed.
   const warmth = 2 * Math.sin(((hourOfDay - 8) * Math.PI) / 12);
+  const hourTemperatureC = temperatureC + warmth;
   return {
     start,
     waterMm: spell?.waterMm ?? 0,
-    temperatureC: temperatureC + warmth,
+    temperatureC: hourTemperatureC,
+    kind: hourTemperatureC < RAIN_FROM_C ? "snow" : "rain",
   };
 }
 
