@@ -1,0 +1,116 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Settings of CodeRabbit, which reviews the pull requests. It reads this file
+# from the branch of the pull request.
+language: en-US
+
+tone_instructions: >-
+  Prioritize correctness and the rules of CLAUDE.md over style. ESLint,
+  Prettier, TypeScript, cspell, and the coverage limit already fail the build,
+  so do not repeat what they find.
+
+reviews:
+  profile: assertive
+  request_changes_workflow: false
+  poem: false
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+    base_branches:
+      - main
+      - "releases/.*"
+  path_instructions:
+    - path: "src/**"
+      instructions: >-
+        A Lit web component in TypeScript that runs in the browser as a card of
+        a Home Assistant dashboard. An amount that nobody reported is null,
+        never 0, and the card shows it as unknown: flag code that turns null
+        into 0. Amounts are in mm of water, cm of snow, and °C everywhere, and
+        only AmountFormat in src/units.ts converts them, for display. A sum of
+        decimal amounts is not exact, and toFixed rounds a half such as 0.15 the
+        wrong way, so the code rounds with Intl.NumberFormat and compares the
+        rounded amounts. A day is one of the time zone of the location, never of
+        the computer. The location must not get into messages and logs; only
+        src/place-name.ts names it. The texts and the fixed names of the card
+        are in src/constants.ts. Follow CLAUDE.md: "===" not "!==" in an if
+        paired with an else; no "utils" or "helper" file or class names; favor
+        immutable data and constructor arguments. These are deliberate, so do
+        not report them: Lit properties use "static properties" and "declare"
+        fields, because an ordinary class field hides the property; the type in
+        window.customCards has no "custom:", because Home Assistant adds it; the
+        form of the editor has no assertConfig, because Home Assistant closes
+        the form when that throws; and snow as rain differs from rain as snow.
+    - path: "src/sources/**"
+      instructions: >-
+        Each file asks one weather service, and src/weather-loader.ts combines
+        the answers. WeatherFeeds rounds the location before any service gets
+        it: flag code that sends a more exact one. The answers come from outside,
+        so the code must check each field that it reads, and a field that is
+        missing must become null or an error, never 0. The options can turn off
+        the services of the United States, and the card must then not ask them.
+        loadRadarWater fails on purpose when one of its requests fails, because
+        the card then uses the earlier amounts or Open-Meteo.
+    - path: "test/**"
+      instructions: >-
+        Vitest runs these tests in happy-dom, which calculates no sizes. A test
+        that would still pass without the behavior under test is a bug. No test
+        may ask a real service, and test/no-network.ts makes such a test fail.
+        Invented weather stays in test, so that no dashboard can show it. The
+        repository is public, so each location must be that of a public airport,
+        never a home. The name of a test is a sentence in the active voice that
+        says what the card does.
+    - path: "test/browser/**"
+      instructions: >-
+        Vitest runs these tests in Edge and WebKit, for what happy-dom cannot
+        check: sizes, colors, and real input. The files *.browser.ts run on a
+        laptop with a mouse and a touchscreen, and *.phone.ts on a page that
+        never has a mouse. The tap command uses "force" on purpose, because a
+        wait of Playwright sometimes did not end in WebKit.
+    - path: "scripts/**"
+      instructions: >-
+        Scripts for the build and the check of the documents, which run in
+        Node.js on Windows and Linux. They are JavaScript with types in JSDoc,
+        and scripts/tsconfig.json checks them. Only scripts/lib has unit tests:
+        "npm run check" runs the other scripts themselves.
+    - path: "**/*.adoc"
+      instructions: >-
+        Asciidoctor converts these documents, and scripts/check-docs.js checks
+        their format, with one sentence on each line. Compare what they say with
+        the code, and flag each statement that is not true. They use the active
+        voice, the serial comma, "the" instead of "you" or "your", and inches.
+    - path: "README.md"
+      instructions: >-
+        The Marketplace of Home Assistant shows this file on the page of the
+        card. The ha-marketplace:exclude comments mark what helps only on
+        GitHub. Outside of them, a link to an AsciiDoc file needs its full
+        address with /tree/main/, because the Marketplace shows it as plain text
+        otherwise. Compare the table of the options with src/config.ts, and flag
+        each name, range, or default that differs.
+    - path: "package.json"
+      instructions: >-
+        Exact versions are deliberate, and so is version 0.0.0: the release
+        workflow takes the version from the tag. TypeScript stays on 6.0,
+        because typescript-eslint accepts only versions below 6.1.
+    - path: ".github/**"
+      instructions: >-
+        No other check looks for mistakes in these workflows, so report what
+        actionlint and zizmor find. Each action has a commit ID and a comment
+        with its version.
+        The job for the Marketplace has continue-on-error on purpose until the
+        first release has the file of the card.
+  tools:
+    gitleaks:
+      enabled: true
+    actionlint:
+      enabled: true
+    zizmor:
+      enabled: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "CLAUDE.md"
+  learnings:
+    scope: auto
