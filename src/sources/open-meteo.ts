@@ -104,7 +104,13 @@ export async function loadModelWeather(
   const water = readArray(hourly, "precipitation");
   const temperatures = readArray(hourly, "temperature_2m");
 
-  const hours = readArray(hourly, "time").map((time, index): HourlyWeather => {
+  const times = readArray(hourly, "time");
+  if (times.length === 0) {
+    // The card would otherwise replace its weather with nothing.
+    throw new Error("Open-Meteo answered without hours.");
+  }
+
+  const hours = times.map((time, index): HourlyWeather => {
     const end = readTime(time);
     return {
       // The amount is what fell in the hour before the time.
