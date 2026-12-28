@@ -1,0 +1,34 @@
+# Runs the check of the Marketplace for each push to any branch, and every
+# night. The action always runs its newest code, as the review for the catalog
+# does, so the check can fail without a change in this repository.
+name: Marketplace
+
+on:
+  push:
+    # Branches only, not tags.
+    branches: ["**"]
+  schedule:
+    # The time is in UTC. GitHub runs this only on the main branch.
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # With the event, a nightly run cannot cancel the check of a push.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # A failure means that the Marketplace cannot install the card.
+  marketplace:
+    name: Check for the Marketplace
+    # The action checks the fork, which has no release, when it runs in a fork.
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The commit ID fixes only the settings of the action, not its code.
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
+        with:
+          category: plugin
