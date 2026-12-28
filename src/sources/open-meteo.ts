@@ -20,6 +20,12 @@ const ADDRESS = "https://api.open-meteo.com/v1/forecast";
 const TIMEOUT_MS = 20_000;
 const HOUR_MS = 3_600_000;
 
+/**
+ * Tells seconds from milliseconds. As seconds, this number is in the year 5138,
+ * and as milliseconds, it is in 1973.
+ */
+const SECONDS_LIMIT = 100_000_000_000;
+
 /** The weather of the past days and the forecast, in one list. */
 export interface ModelWeather {
   /** The time zone of the place. */
@@ -72,6 +78,20 @@ function checkTimeZone(timeZone: string): void {
   }
 }
 
+/**
+ * Reads a time in seconds since 1970, as the card asks for, or in milliseconds.
+ * Any other number would become a date far away, and the card would show no
+ * weather and no error.
+ */
+function readTime(value: unknown): Date {
+  const time = asAmount(value) ?? Number.NaN;
+  const milliseconds = time < SECONDS_LIMIT ? time * 1000 : time;
+  if (milliseconds >= SECONDS_LIMIT && milliseconds < SECONDS_LIMIT * 1000) {
+    return new Date(milliseconds);
+  }
+  throw new Error("Open-Meteo answered with an unknown time.");
+}
+
 export async function loadModelWeather(
   place: Coordinates,
 ): Promise<ModelWeather> {
@@ -85,14 +105,10 @@ export async function loadModelWeather(
   const temperatures = readArray(hourly, "temperature_2m");
 
   const hours = readArray(hourly, "time").map((time, index): HourlyWeather => {
-    const seconds = asAmount(time) ?? Number.NaN;
-    // The amount is what fell in the hour before the time.
-    const start = new Date(seconds * 1000 - HOUR_MS);
-    if (Number.isNaN(start.getTime())) {
-      throw new Error("Open-Meteo answered with an unknown time.");
-    }
+    const end = readTime(time);
     return {
-      start,
+      // The amount is what fell in the hour before the time.
+      start: new Date(end.getTime() - HOUR_MS),
       waterMm: asAmount(water[index]),
       temperatureC: asAmount(temperatures[index]),
     };

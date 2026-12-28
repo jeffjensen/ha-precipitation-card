@@ -88,7 +88,22 @@ describe("loadModelWeather", () => {
     },
   );
 
-  it.each(["2026-12-25T00:00", null, 1e20])(
+  it("reads times in milliseconds like times in seconds", async () => {
+    answerRequests(() => json(ANSWER));
+    const expected = await loadModelWeather(BUFFALO);
+    const time = ANSWER.hourly.time.map((seconds) => seconds * 1000);
+    answerRequests(() =>
+      json({ ...ANSWER, hourly: { ...ANSWER.hourly, time } }),
+    );
+
+    const weather = await loadModelWeather(BUFFALO);
+
+    expect(weather).toEqual(expected);
+  });
+
+  // The numbers are hours and microseconds since 1970, and one that is too large
+  // for any date.
+  it.each(["2026-12-25T00:00", null, 499_493, 1_798_174_800_000_000, 1e20])(
     "does not use the answer when a time is %j",
     async (time) => {
       const hourly = { ...ANSWER.hourly, time: [1798174800, time, 1798182000] };
