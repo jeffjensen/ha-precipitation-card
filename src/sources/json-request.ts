@@ -23,18 +23,21 @@ export class RequestError extends Error {
  * Loads JSON.
  *
  * @param timeoutMs how long to wait for the whole answer
+ * @param cache whether an earlier answer that the browser still has is enough
  * @throws RequestError when no answer comes, or when it is an error
  */
 export async function requestJson(
   url: URL,
   timeoutMs: number,
+  cache: RequestCache = "default",
 ): Promise<unknown> {
   // Without the query, because the address can have the user's location.
   const service = url.host;
   let response: Response;
   let text: string;
   try {
-    response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    const signal = AbortSignal.timeout(timeoutMs);
+    response = await fetch(url, { signal, cache });
     // The text of an error can break off, and nobody needs it.
     text = response.ok ? await response.text() : "";
   } catch (error) {

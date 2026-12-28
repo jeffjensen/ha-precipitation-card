@@ -55,6 +55,18 @@ describe("loadOfficialForecast", () => {
     ]);
   });
 
+  it("asks for a newer forecast each time, but not where it is", async () => {
+    const fetchMock = answerWith({
+      quantitativePrecipitation: WATER,
+      temperature: TEMPERATURE,
+    });
+
+    await loadOfficialForecast(BUFFALO);
+
+    const cacheModes = fetchMock.mock.calls.map(([, { cache }]) => cache);
+    expect(cacheModes).toEqual(["default", "no-cache"]);
+  });
+
   it("divides the water between its hours, but not the temperature", async () => {
     answerWith({
       quantitativePrecipitation: WATER,
