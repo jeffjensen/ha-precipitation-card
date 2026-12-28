@@ -1,0 +1,18 @@
+# Lets Dependabot update the GitHub actions, because a commit ID never changes
+# by itself. The npm packages are not here, so they get only security updates.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      # Others often find a broken or harmful version in its first days.
+      default-days: 7
+    groups:
+      # One pull request for all actions, not one for each.
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci(deps)"

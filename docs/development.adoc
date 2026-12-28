@@ -68,6 +68,15 @@ The tests do not run in Safari itself, in Firefox, or in a real Home Assistant.
 This one file is the whole card.
 The build fails if the file needs any other file.
 
+== Update the GitHub actions
+
+The workflows name each action by its commit ID, which nobody can move to other code.
+Once a month, Dependabot looks for newer versions, and opens one pull request for all of them.
+It waits until a version is a week old, because others often find a broken or harmful one in its first days.
+For an action without a version in its comment, such as `hacs/action`, it takes the newest commit.
+
+Dependabot updates an npm package only when GitHub knows a security problem in it.
+
 == Settings for the Marketplace
 
 `hacs.json` tells the Marketplace of Home Assistant the name of the card, and the oldest version of Home Assistant that the card works on.
