@@ -80,6 +80,21 @@ describe("describePlace", () => {
     expect(describePlace(null, location, hass)).toBe("Cabin");
   });
 
+  it("names the home when Home Assistant has its exact coordinates", () => {
+    const location = { latitude: 39.85, longitude: -104.66 };
+    const hass = createHass("language", -104.6618);
+
+    expect(describePlace(null, location, hass)).toBe("Cabin");
+  });
+
+  it("writes the place that the services get", () => {
+    const location = { latitude: 39.85, longitude: -104.675 };
+
+    expect(describePlace(null, location, createHass())).toBe(
+      "39.85° N, 104.67° W",
+    );
+  });
+
   it("writes the coordinates in the number format of the profile", () => {
     expect(describePlace(null, ZURICH, createHass("decimal_comma"))).toBe(
       "47,46° N, 8,56° E",
