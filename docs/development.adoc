@@ -24,8 +24,8 @@ Windows already has it.
 The checks run at the same time, and every line starts with the name of its check.
 
 For each push, GitHub Actions also runs https://github.com/hacs/action[the check of the Marketplace], which cannot run on a computer before the push.
-It fails until a release has the file of the card.
-Until then, `continue-on-error` in `ci.yml` lets the run pass when only this check fails.
+When it fails, the Marketplace cannot install the card.
+A fork skips this check, because it has no release.
 
 [cols="1,2"]
 |===
@@ -86,7 +86,6 @@ The workflow also takes the version of the card from the tag, because `package.j
 . Check that the card and its editor still work on the version of Home Assistant in `hacs.json`, and raise it when they need a newer one.
 The Marketplace then offers an older release of the card to an older Home Assistant.
 . Check that the checks passed on GitHub for the commit to release.
-Before the first release, the check of the Marketplace fails, because it finds no file to install.
 . Create a release on GitHub, with a new tag on that commit.
 The tag is only the version, such as `0.9.0`, and the workflow fails for any other form, such as `v0.9.0`.
 A pre-release has a tag such as `0.9.0-beta.1`.
@@ -97,9 +96,6 @@ A tag or a draft is not enough, because the Marketplace does not see them.
 . Wait for the Release workflow, and check that the release has the file `ha-precipitation-card.js`.
 Nobody can install the release before that.
 If the workflow fails because of a problem at GitHub or npm, run it again.
-. After the first release that is not a pre-release, run the CI workflow again, and check that the check of the Marketplace passes.
-Then remove `continue-on-error` from `ci.yml`, because a failure from then on means that the Marketplace cannot install the card.
-Also remove this step, and what the documents say about the time before that release.
 . Load the card on a dashboard, and check that the console of the browser shows the new version.
 
 === Release a patch of an older version
