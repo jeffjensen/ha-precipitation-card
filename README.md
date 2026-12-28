@@ -44,7 +44,8 @@ Without the button, select **Add from link** in the Marketplace, enter
 ## Add the card to a dashboard
 
 1. Edit the dashboard, and add a card.
-2. Search for **Precipitation history and forecast**, and select it.
+2. Select **By card**, search for **Precipitation history and forecast**, and
+   select it.
 3. Change the options in the editor, or keep the defaults.
 
 The card works without any option, and then shows the weather of the home
