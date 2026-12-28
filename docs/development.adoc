@@ -23,8 +23,10 @@ Windows already has it.
 `npm run check` runs everything, and GitHub Actions runs the same command for each push and for each pull request from a fork.
 The checks run at the same time, and every line starts with the name of its check.
 
-For each push, GitHub Actions also runs https://github.com/hacs/action[the check of the Marketplace], which cannot run on a computer before the push.
+For each push and every night, GitHub Actions also runs https://github.com/hacs/action[the check of the Marketplace], which cannot run on a computer before the push.
 When it fails, the Marketplace cannot install the card.
+The check always uses its newest rules, so it can fail at night without a change in this repository.
+After 60 days without activity in the repository, GitHub stops the nightly run, until someone enables the Marketplace workflow again on GitHub.
 A fork skips this check, because it has no release.
 
 [cols="1,2"]
@@ -109,7 +111,7 @@ The catalog wants a release that is newer than the first check that passed, and 
 . Fork `hacs/default` to a personal account, because its maintainers cannot edit a pull request from an organization.
 . Create a branch from `master`, and add `jeffjensen/ha-precipitation-card` to the file `plugin`, in alphabetical order.
 . Open a pull request, and fill in the whole template.
-It asks for a link to the latest release, and for one to a CI run in which the check of the Marketplace passed.
+It asks for a link to the latest release, and for one to a run of the Marketplace workflow that passed.
 The maintainers close a pull request with an incomplete template, and one that asks a person for a review.
 . Wait for the review, which takes months.
 . After the merge, remove from `README.md` that the installation needs a GitHub connection.
