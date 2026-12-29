@@ -109,23 +109,6 @@ Nobody can install the release before that.
 If the workflow fails because of a problem at GitHub or npm, run it again.
 . Load the card on a dashboard, and check that the console of the browser shows the new version.
 
-=== Add the card to the catalog
-
-Until the card is in https://github.com/hacs/default[the catalog of the Marketplace], users must add it from its link, and connect the Marketplace to GitHub.
-https://contributors.home-assistant.io/marketplace/guides/catalog/[Get into the catalog] has the rules.
-
-. Check that the check of the Marketplace passes on `main`.
-. Then publish a release that is not a pre-release.
-The catalog wants a release that is newer than the first check that passed, and 0.9.0 is older.
-. Fork `hacs/default` to a personal account, because its maintainers cannot edit a pull request from an organization.
-. Create a branch from `master`, and add `jeffjensen/ha-precipitation-card` to the file `plugin`, in alphabetical order.
-. Open a pull request, and fill in the whole template.
-It asks for a link to the latest release, and for one to a run of the Marketplace workflow that passed.
-The maintainers close a pull request with an incomplete template, and one that asks a person for a review.
-. Wait for the review, which takes months.
-. After the merge, remove from `README.md` that the installation needs a GitHub connection.
-Also remove this section.
-
 === Release a patch of an older version
 
 The Marketplace takes the release with the newest date as the latest one.

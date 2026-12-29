@@ -25,19 +25,21 @@ The card with invented weather:
 
 ## Installation
 
-The card needs Home Assistant 2026.11 or later, and a GitHub connection in the
-Marketplace.
+The card needs Home Assistant 2026.11 or later.
+
+1. In Home Assistant, go to **Settings** > **Marketplace**.
+2. Search for **Precipitation Card**, and select it.
+3. Select **Install**, and confirm it.
+4. Reload the browser when Home Assistant asks for it.
+
+This button opens the card in the Marketplace without a search:
 
 [![Open the card in the Marketplace of Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jeffjensen&repository=ha-precipitation-card&category=plugin)
 
-1. Select the button above to open the card in the Marketplace, and confirm that
-   the Marketplace may add the repository.
-2. Select **Install**.
-3. Reload the browser when Home Assistant asks for it.
-
-Without the button, select **Add from link** in the Marketplace, enter
-`https://github.com/jeffjensen/ha-precipitation-card`, and choose the type
-**Dashboard**.
+If the search does not find the card, clear the filters of the Marketplace. If it
+still does not find the card, select **Add from link**, and enter
+`https://github.com/jeffjensen/ha-precipitation-card`. This way needs a GitHub
+connection in the Marketplace.
 
 <!-- ha-marketplace:exclude-end -->
 
