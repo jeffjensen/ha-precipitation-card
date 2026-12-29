@@ -7,6 +7,9 @@ import { basename } from "node:path";
 
 import { build } from "esbuild";
 
+/** The oldest browsers of `README.md`. */
+const OLDEST_BROWSERS = ["chrome85", "safari15.4", "firefox98"];
+
 const OUT_DIR = "dist";
 const OUT_FILE = `${OUT_DIR}/ha-precipitation-card.js`;
 
@@ -18,7 +21,10 @@ const { metafile } = await build({
   outfile: OUT_FILE,
   bundle: true,
   format: "esm",
-  target: "es2022",
+  target: OLDEST_BROWSERS,
+  // Before version 91, Chrome fails at `f?.(...list)` when there is no `f`. The
+  // card has no such call, so esbuild need not rewrite each `?.` for it.
+  supported: { "optional-chain": true },
   minify: true,
   // Lit's license requires its notice to stay in the file.
   legalComments: "eof",
