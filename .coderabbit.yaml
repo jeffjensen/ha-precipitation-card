@@ -34,13 +34,14 @@ reviews:
         the computer. The location must not get into messages and logs; only
         src/place-name.ts names it. The texts and the fixed names of the card
         are in src/constants.ts. Follow CLAUDE.md: "===" not "!==" in an if
-        paired with an else; no "utils" or "helper" file or class names; favor
-        immutable data and constructor arguments. These are deliberate, so do
-        not report them: Lit properties use "static properties" and "declare"
-        fields, because an ordinary class field hides the property; the type in
-        window.customCards has no "custom:", because Home Assistant adds it; the
-        form of the editor has no assertConfig, because Home Assistant closes
-        the form when that throws; and snow as rain differs from rain as snow.
+        paired with an else; no "utils", "helper", or "support" file or class
+        names; favor immutable data and constructor arguments. These are
+        deliberate, so do not report them: Lit properties use "static
+        properties" and "declare" fields, because an ordinary class field hides
+        the property; the type in window.customCards has no "custom:", because
+        Home Assistant adds it; the form of the editor has no assertConfig,
+        because Home Assistant closes the form when that throws; and snow as
+        rain differs from rain as snow.
     - path: "src/sources/**"
       instructions: >-
         Each file asks one weather service, and src/weather-loader.ts combines
