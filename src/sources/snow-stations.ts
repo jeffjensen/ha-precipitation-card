@@ -65,8 +65,9 @@ function createAddress(place: Coordinates, dates: readonly CalendarDate[]) {
   const url = new URL(ADDRESS);
   const params = {
     bbox: box.map((degrees) => degrees.toFixed(3)).join(","),
-    sdate: dates.at(0),
-    edate: dates.at(-1),
+    // Chrome has `Array.at` only since version 92.
+    sdate: dates[0],
+    edate: dates[dates.length - 1],
     elems: [{ name: "snow", add: "t" }],
     meta: "ll",
   };

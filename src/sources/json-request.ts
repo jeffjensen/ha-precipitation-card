@@ -20,6 +20,18 @@ export class RequestError extends Error {
 }
 
 /**
+ * Returns a signal that ends a request after some time. Safari 15 and Chrome 102
+ * have no `AbortSignal.timeout`, and Home Assistant still supports them.
+ */
+function abortAfter(timeoutMs: number): AbortSignal {
+  const controller = new AbortController();
+  setTimeout(() => {
+    controller.abort(new DOMException("The wait was too long", "TimeoutError"));
+  }, timeoutMs);
+  return controller.signal;
+}
+
+/**
  * Loads JSON.
  *
  * @param timeoutMs how long to wait for the whole answer
@@ -33,7 +45,7 @@ export async function requestJson(
 ): Promise<unknown> {
   // Without the query, because the address can have the user's location.
   const service = url.host;
-  const signal = AbortSignal.timeout(timeoutMs);
+  const signal = abortAfter(timeoutMs);
   let response: Response;
   try {
     response = await fetch(url, { signal, cache });

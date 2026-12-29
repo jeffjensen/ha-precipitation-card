@@ -44,6 +44,15 @@ describe("requestJson", () => {
     expect(options?.cache).toBe("no-cache");
   });
 
+  it("works in a browser without AbortSignal.timeout", async () => {
+    vi.stubGlobal("AbortSignal", {});
+    answerRequests(() => json({ rain: 1 }));
+
+    await expect(requestJson(URL_WITH_PLACE, 1000)).resolves.toEqual({
+      rain: 1,
+    });
+  });
+
   it("names the service but not the place when no answer comes", async () => {
     const cause = new TypeError("Failed to fetch");
     answerRequests(() => Promise.reject(cause));
@@ -66,6 +75,24 @@ describe("requestJson", () => {
 
     const error = await failureOf(requestJson(URL_WITH_PLACE, 10));
     expect(error.status).toBeNull();
+  });
+
+  it("waits for a slow answer until the timeout", async () => {
+    answerRequests(
+      (_url, { signal }) =>
+        new Promise((resolve, reject) => {
+          signal?.addEventListener("abort", () => {
+            reject(new Error("Stopped"));
+          });
+          setTimeout(() => {
+            resolve(json({ rain: 1 }));
+          }, 50);
+        }),
+    );
+
+    await expect(requestJson(URL_WITH_PLACE, 5000)).resolves.toEqual({
+      rain: 1,
+    });
   });
 
   it("reports the status of an error", async () => {

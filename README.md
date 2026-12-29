@@ -43,6 +43,30 @@ connection in the Marketplace.
 
 <!-- ha-marketplace:exclude-end -->
 
+## Browsers
+
+The card works in these versions, and in later ones:
+
+| Browser                                                | Oldest version |
+| ------------------------------------------------------ | -------------- |
+| Chrome, Edge, and the Home Assistant app on Android    | 85             |
+| Safari and the Home Assistant app on an iPhone or iPad | 15.4           |
+| Firefox                                                | 98             |
+
+For the app on Android, the version of **Android System WebView** counts, but on
+Android 7, 8, and 9, usually that of **Chrome**. On an iPhone or iPad, that of
+iOS or iPadOS counts. Home Assistant itself also works in older versions of
+Chrome, but the card cannot load there.
+
+In Chrome before 105, Safari before 16, and Firefox before 110, the chart writes
+only its largest amount at a bar. With many days, or on a narrow card, the dates
+overlap there. The text below the chart has the date and the amounts of the
+selected day.
+
+An older browser can miss a time zone that got its name later, such as those of
+Ukraine and of Ciudad Juárez in Mexico, both from 2022. For a location there, the
+card then shows no weather, and says why.
+
 ## Add the card to a dashboard
 
 1. Edit the dashboard, and add a card.
