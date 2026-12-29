@@ -23,6 +23,7 @@
     "check:tests": "vitest run --coverage",
     "check:types": "run-p --print-label check-types:*",
     "check-types:card": "tsc --project tsconfig.json",
+    "check-types:old-browsers": "tsc --project src/tsconfig.json",
     "check-types:tools": "tsc --project scripts/tsconfig.json",
     "format": "run-s format:*",
     "format:docs": "node scripts/check-docs.js --write",

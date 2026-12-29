@@ -1,0 +1,10 @@
+// Type checks for the card without its tests. The oldest browsers of README.md
+// have the functions of ES2021. Chrome 85 ignores the cause of an error, which
+// only the console shows.
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2021", "ES2022.Error", "DOM", "DOM.Iterable"]
+  },
+  "include": ["."]
+}

@@ -54,7 +54,8 @@ npx vitest run -t "tells the dashboard the height"
 - **Card type.** Dashboards use `custom:ha-precipitation-card`, but the `type` in `window.customCards` has no `custom:`, because Home Assistant adds it. Review bots report this as a mistake; it is not one.
 - **Home Assistant types.** Home Assistant publishes no package with its dashboard types, so `src/home-assistant.ts` declares the few that the card uses.
 - **Reactive properties.** Declare them with `static properties` and `declare` fields. With the ES2022 target, an ordinary class field hides the property that Lit creates, and the card does not update.
-- **Two TypeScript projects.** `tsconfig.json` covers the card and the tests, without the Node.js types. `scripts/tsconfig.json` covers the build scripts and the tool settings, which run in Node.js. esbuild does not check types; only `npm run check:types` does.
+- **Old browsers.** The card must work in the oldest browsers of `README.md`. `src/tsconfig.json` and the target in `scripts/build.js` stop most JavaScript that is too new, but nothing checks the functions of the browser and regular expressions, so look those up at MDN.
+- **Three TypeScript projects.** `tsconfig.json` covers the card and the tests, without the Node.js types. `src/tsconfig.json` checks the card again with the functions of its oldest browsers. `scripts/tsconfig.json` covers the build scripts and the tool settings, which run in Node.js. esbuild does not check types; only `npm run check:types` does.
 - **AsciiDoc.** Prettier does not support it, so `scripts/check-docs.js` checks its format and converts it with Asciidoctor.
 
 ## Claude Directives
