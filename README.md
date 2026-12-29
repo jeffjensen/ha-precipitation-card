@@ -50,6 +50,10 @@ connection in the Marketplace.
    select it.
 3. Change the options in the editor, or keep the defaults.
 
+If the card picker does not find the card, reload the browser. If **Settings**
+shows the repair **Restart required for Precipitation Card**, restart Home
+Assistant first.
+
 The card works without any option, and then shows the weather of the home
 location of Home Assistant.
 
