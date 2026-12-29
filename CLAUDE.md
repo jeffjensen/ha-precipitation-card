@@ -86,7 +86,7 @@ npx vitest run -t "tells the dashboard the height"
   - Do not create "utils" or "helper" packages or class names. Always create focused packages and classes, as utils and helpers are dumping grounds/not focused.
   - When making changes, always work on a branch that is not main and if necessary, create and switch to a branch to isolate the work.
   - Start the name of every branch you create, a backup branch included, with the prefix of the person you work for, so that each person's branches sort together.
-  - Keep a body of work on its branch until it is complete and proven, then land it once, not part by part: on main, its commits can no longer be corrected and squashed. A small, self-contained fix can follow later as a commit of its own.
+  - Keep a body of work on its branch until it is complete and proven, then land it once, not part by part: on main, its commits can no longer be corrected and squashed. A small, self-contained fix can follow later as a commit of its own. Work that is too large for one pull request lands as several, each complete and proven on its own.
   - Before asking to land a branch on main, run the review skills in the order of [What to Run Before a Merge or a Release](https://github.com/dbunit/dbunit-claude-plugin/blob/main/docs/skills.adoc#before-a-merge-or-a-release), in the guide of the dbUnit Claude plugin. This includes branches that change only workflows or documentation. Run `dbunit:review-code-find` in a new session, not the one that wrote the code. The facts about the card that the skills need are in [Run the dbUnit skills on the card](docs/dbunit-skills.adoc), and the settings for their scripts are in `.claude/repository.json`.
   - When making changes, ensure unit tests cover it and add or update unit tests as needed.
 - This project:
@@ -168,6 +168,7 @@ npx vitest run -t "tells the dashboard the height"
     - Ask before any other change to an issue.
   - Do not push commits unless told to.
   - Do not open pull requests unless told to, as it prematurely uses the very limited code review services; the user knows when it is ready for that.
+  - Keep each pull request within the limits of the free review services, as they skip a larger one: 2,500 changed lines or 150,000 characters of diff (Sourcery), and 100 files (CodeRabbit). Check with `git diff --shortstat origin/main...HEAD` and `git diff origin/main...HEAD | wc -m` while the branch grows, not only at the end. When the work will pass a limit, propose how to split it.
   - Wait until the code is pushed before replying to PR feedback.
 
 ## Troubleshooting

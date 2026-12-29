@@ -57,6 +57,8 @@ words:
   - precip
   - runem
   - sdate
+  - shortstat
+  - Sourcery
   - spinbutton
   - timeformat
   - tseslint
