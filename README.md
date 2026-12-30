@@ -28,8 +28,6 @@ of a dashboard, and the summary for watering on another:
 - Inches, or millimeters and centimeters, to match the units in Home Assistant.
 - A visual editor for every setting.
 
-<!-- ha-marketplace:exclude-start -->
-
 ## Installation
 
 The card needs Home Assistant 2026.11 or later.
@@ -47,8 +45,6 @@ If the search does not find the card, clear the filters of the Marketplace. If i
 still does not find the card, select **Add from link**, and enter
 `https://github.com/jeffjensen/ha-precipitation-card`. This way needs a GitHub
 connection in the Marketplace.
-
-<!-- ha-marketplace:exclude-end -->
 
 ## Add the Card to a Dashboard
 
@@ -222,6 +218,8 @@ An older browser can miss a time zone that got its name later, such as those of
 Ukraine and of Ciudad Juárez in Mexico, both from 2022. For a location there, the
 card then shows no weather, and says why.
 
+<!-- ha-marketplace:exclude-start -->
+
 ## Tests
 
 Before each release, automatic tests use the card in the oldest Home Assistant
@@ -230,8 +228,6 @@ engine of Safari.
 
 A test also runs regularly in the beta of Home Assistant, to find a problem
 before an update brings it.
-
-<!-- ha-marketplace:exclude-start -->
 
 ## Development
 
