@@ -3,7 +3,9 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "lib": ["ES2023"],
-    "types": ["node"]
+    "types": ["node"],
+    // Vite wants the file extension when one of its settings files imports another.
+    "allowImportingTsExtensions": true
   },
   "include": [".", "../*.config.js", "../*.config.ts"]
 }

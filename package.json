@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "node scripts/build.js",
-    "check": "run-p --print-label --continue-on-error check:* build",
+    "check": "run-p --print-label --continue-on-error check:* build pictures",
     "check:browser": "vitest run --config vitest.browser.config.ts",
     "check:docs": "node scripts/check-docs.js",
     "check:format": "prettier --check .",
@@ -29,6 +29,7 @@
     "format": "run-s format:*",
     "format:docs": "node scripts/check-docs.js --write",
     "format:files": "prettier --write .",
+    "pictures": "vitest run --config vitest.pictures.config.ts",
     "test": "vitest",
     "test:home-assistant": "npm run build && vitest run --config vitest.home-assistant.config.ts"
   },
