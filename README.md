@@ -67,6 +67,15 @@ An older browser can miss a time zone that got its name later, such as those of
 Ukraine and of Ciudad Juárez in Mexico, both from 2022. For a location there, the
 card then shows no weather, and says why.
 
+## Tests
+
+Before each release, automatic tests use the card in the oldest Home Assistant
+that it supports and in the newest one, and in the browsers Edge and WebKit, the
+engine of Safari.
+
+A test also runs regularly in the beta of Home Assistant, to find a problem
+before an update brings it.
+
 ## Add the card to a dashboard
 
 1. Edit the dashboard, and add a card.
