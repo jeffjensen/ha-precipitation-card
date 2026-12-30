@@ -9,6 +9,13 @@ The card with invented weather:
 | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | ![The card shows snow and rain by day, and a summary for watering](docs/images/card-light.png) | ![The same card in the dark theme](docs/images/card-dark.png) |
 
+The card can also show only a part of this, such as the weather on one view (tab)
+of a dashboard, and the summary for watering on another:
+
+| Only the weather                                                                                       | Only the summary for watering                                                  |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| ![The card shows snow and rain by day, without the summary for watering](docs/images/card-weather.png) | ![The card shows only the summary for watering](docs/images/card-watering.png) |
+
 ## Features
 
 - Snow and rain for each of the past 10 days, and the forecast for the next 7.
@@ -180,9 +187,16 @@ weekly_target: 1.5
 weekly_target_unit: in
 ```
 
-A card needs rain, snow, or the summary for watering. Without rain and snow, the
-options for the days and for the coldest rain change nothing. This card shows
-only the summary, such as for a view about the garden:
+A card needs rain, snow, or the summary for watering. This card shows the rain
+and the snow without the summary, such as for a view about the weather:
+
+```yaml
+type: custom:ha-precipitation-card
+show_watering: false
+```
+
+This card shows only the summary, such as for a view about the garden. Without
+rain and snow, the options for the days and for the coldest rain change nothing:
 
 ```yaml
 type: custom:ha-precipitation-card
