@@ -50,40 +50,7 @@ connection in the Marketplace.
 
 <!-- ha-marketplace:exclude-end -->
 
-## Browsers
-
-The card works in these versions, and in later ones:
-
-| Browser                                                | Oldest version |
-| ------------------------------------------------------ | -------------- |
-| Chrome, Edge, and the Home Assistant app on Android    | 85             |
-| Safari and the Home Assistant app on an iPhone or iPad | 15.4           |
-| Firefox                                                | 98             |
-
-For the app on Android, the version of **Android System WebView** counts, but on
-Android 7, 8, and 9, usually that of **Chrome**. On an iPhone or iPad, that of
-iOS or iPadOS counts. Home Assistant itself also works in older versions of
-Chrome, but the card cannot load there.
-
-In Chrome before 105, Safari before 16, and Firefox before 110, the chart writes
-only its largest amount at a bar. With many days, or on a narrow card, the dates
-overlap there. The text below the chart has the date and the amounts of the
-selected day.
-
-An older browser can miss a time zone that got its name later, such as those of
-Ukraine and of Ciudad Juárez in Mexico, both from 2022. For a location there, the
-card then shows no weather, and says why.
-
-## Tests
-
-Before each release, automatic tests use the card in the oldest Home Assistant
-that it supports and in the newest one, and in the browsers Edge and WebKit, the
-engine of Safari.
-
-A test also runs regularly in the beta of Home Assistant, to find a problem
-before an update brings it.
-
-## Add the card to a dashboard
+## Add the Card to a Dashboard
 
 1. Edit the dashboard, and add a card.
 2. Select **By card**, search for **Precipitation history and forecast**, and
@@ -96,54 +63,6 @@ Assistant first.
 
 The card works without any option, and then shows the weather of the home
 location of Home Assistant.
-
-## Read the card
-
-The part of a bar in the full color is what fell, and the faded part on top of
-it is the forecast. The number above the bar is the total of both. The small
-number below it is the same water as the other kind: rain as snow, or snow as
-rain.
-
-To see the amounts of another day below the chart, point at the day, tap it, or
-use the arrow keys. On a narrow card, that is also the way to the numbers for
-which the chart has no room. The text for the snow of today can say "1.4 in
-(estimated) until 2 PM, 2.5 in forecast": about 1.4 inches fell before 2 PM, and
-the forecast expects 2.5 inches more by midnight. Days and hours are those of
-the location.
-
-Some amounts have a sign:
-
-| Sign | What it means                                                                        |
-| ---- | ------------------------------------------------------------------------------------ |
-| `~`  | The card estimated the snow that already fell.                                       |
-| `?`  | A part of the amount is unknown, so there is no total.                               |
-| `…`  | A part of the amount is unknown, but newer weather is on its way.                    |
-| `<`  | Something fell, or the forecast expects it, but less than the number after the sign. |
-
-The card estimates snow from the water and the temperatures when it has no
-report of a station. In the United States, a report of a station within 3 miles
-(5 km) usually arrives on the next day, and the `~` then goes away. Without such
-a station, with `snow_source: estimate`, and in other countries, it stays. The
-text below the chart says "estimated" or "measured".
-
-In the summary for watering, the last 7 days are today so far and the 6 days
-before it. The next 3 days also include the rest of today. "At least" before an
-amount means that the water of some hours is unknown.
-
-The time after "As of" is when the card asked the services. The forecast itself
-can be older, because a service does not make a new one each hour.
-
-When something is wrong, a message above that time says so:
-
-- "No answer from National Weather Service, so some amounts can be less exact":
-  the card uses Open-Meteo or an estimate instead of the service that it names,
-  and keeps the earlier amounts of the days that are over.
-- "Could not load new weather", with the reason: the card still shows the weather
-  from the time after "As of".
-
-The card tries again by itself, the first time after 10 minutes, or a few seconds
-after a lost network connection is back. **Refresh now** tries at once. The
-option `retry_minutes` changes the 10 minutes.
 
 ## Options
 
@@ -205,7 +124,55 @@ show_rain: false
 show_snow: false
 ```
 
-## Weather data
+## Read the Card
+
+The part of a bar in the full color is what fell, and the faded part on top of
+it is the forecast. The number above the bar is the total of both. The small
+number below it is the same water as the other kind: rain as snow, or snow as
+rain.
+
+To see the amounts of another day below the chart, point at the day, tap it, or
+use the arrow keys. On a narrow card, that is also the way to the numbers for
+which the chart has no room. The text for the snow of today can say "1.4 in
+(estimated) until 2 PM, 2.5 in forecast": about 1.4 inches fell before 2 PM, and
+the forecast expects 2.5 inches more by midnight. Days and hours are those of
+the location.
+
+Some amounts have a sign:
+
+| Sign | What it means                                                                        |
+| ---- | ------------------------------------------------------------------------------------ |
+| `~`  | The card estimated the snow that already fell.                                       |
+| `?`  | A part of the amount is unknown, so there is no total.                               |
+| `…`  | A part of the amount is unknown, but newer weather is on its way.                    |
+| `<`  | Something fell, or the forecast expects it, but less than the number after the sign. |
+
+The card estimates snow from the water and the temperatures when it has no
+report of a station. In the United States, a report of a station within 3 miles
+(5 km) usually arrives on the next day, and the `~` then goes away. Without such
+a station, with `snow_source: estimate`, and in other countries, it stays. The
+text below the chart says "estimated" or "measured".
+
+In the summary for watering, the last 7 days are today so far and the 6 days
+before it. The next 3 days also include the rest of today. "At least" before an
+amount means that the water of some hours is unknown.
+
+The time after "As of" is when the card asked the services. The forecast itself
+can be older, because a service does not make a new one each hour.
+
+When something is wrong, a message above that time says so:
+
+- "No answer from National Weather Service, so some amounts can be less exact":
+  the card uses Open-Meteo or an estimate instead of the service that it names,
+  and keeps the earlier amounts of the days that are over.
+- "Could not load new weather", with the reason: the card still shows the weather
+  from the time after "As of".
+
+The card tries again by itself, the first time after 10 minutes, or a few seconds
+after a lost network connection is back. **Refresh now** tries at once. The
+option `retry_minutes` changes the 10 minutes.
+
+## Weather Data
 
 The weather comes from [Open-Meteo](https://open-meteo.com/) for any place. In
 the United States, the card also uses the
@@ -230,6 +197,39 @@ the location, set `show_location` to `false`.
 
 [Where the weather comes from](https://github.com/jeffjensen/ha-precipitation-card/tree/main/docs/weather-sources.adoc) explains what each
 service is for, and how accurate it is.
+
+## Browsers
+
+The card works in these versions, and in later ones:
+
+| Browser                                                | Oldest version |
+| ------------------------------------------------------ | -------------- |
+| Chrome, Edge, and the Home Assistant app on Android    | 85             |
+| Safari and the Home Assistant app on an iPhone or iPad | 15.4           |
+| Firefox                                                | 98             |
+
+For the app on Android, the version of **Android System WebView** counts, but on
+Android 7, 8, and 9, usually that of **Chrome**. On an iPhone or iPad, that of
+iOS or iPadOS counts. Home Assistant itself also works in older versions of
+Chrome, but the card cannot load there.
+
+In Chrome before 105, Safari before 16, and Firefox before 110, the chart writes
+only its largest amount at a bar. With many days, or on a narrow card, the dates
+overlap there. The text below the chart has the date and the amounts of the
+selected day.
+
+An older browser can miss a time zone that got its name later, such as those of
+Ukraine and of Ciudad Juárez in Mexico, both from 2022. For a location there, the
+card then shows no weather, and says why.
+
+## Tests
+
+Before each release, automatic tests use the card in the oldest Home Assistant
+that it supports and in the newest one, and in the browsers Edge and WebKit, the
+engine of Safari.
+
+A test also runs regularly in the beta of Home Assistant, to find a problem
+before an update brings it.
 
 <!-- ha-marketplace:exclude-start -->
 
