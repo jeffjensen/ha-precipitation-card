@@ -23,12 +23,14 @@
     "check:tests": "vitest run --coverage",
     "check:types": "run-p --print-label check-types:*",
     "check-types:card": "tsc --project tsconfig.json",
+    "check-types:home-assistant": "tsc --project test/home-assistant/tsconfig.json",
     "check-types:old-browsers": "tsc --project src/tsconfig.json",
     "check-types:tools": "tsc --project scripts/tsconfig.json",
     "format": "run-s format:*",
     "format:docs": "node scripts/check-docs.js --write",
     "format:files": "prettier --write .",
-    "test": "vitest"
+    "test": "vitest",
+    "test:home-assistant": "npm run build && vitest run --config vitest.home-assistant.config.ts"
   },
   "devDependencies": {
     "@asciidoctor/core": "4.4.0",

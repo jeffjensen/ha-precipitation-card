@@ -1,5 +1,5 @@
-# Runs the same checks as "npm run check" for each push to any branch, and for
-# each pull request from a fork.
+# Runs the same checks as "npm run check", and tests the card in Home Assistant,
+# for each push to any branch, and for each pull request from a fork.
 name: CI
 
 on:
@@ -49,3 +49,37 @@ jobs:
           name: ha-precipitation-card
           path: dist/ha-precipitation-card.js
           if-no-files-found: error
+
+  home-assistant:
+    name: Home Assistant (${{ matrix.version }})
+    # The push already checked the commits of a pull request from this repository.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    # The Windows computers of GitHub cannot run the image of Home Assistant.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The test reads the oldest version from hacs.json.
+        version: [oldest, stable]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The second try is for a failed download or a slow computer.
+      - run: npm run test:home-assistant || npm run test:home-assistant
+        env:
+          HOME_ASSISTANT_VERSION: ${{ matrix.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: home-assistant-${{ matrix.version }}
+          path: .vitest/home-assistant/
+          include-hidden-files: true

@@ -67,6 +67,14 @@ reviews:
         laptop with a mouse and a touchscreen, and *.phone.ts on a page that
         never has a mouse. The tap command uses "force" on purpose, because a
         wait of Playwright sometimes did not end in WebKit.
+    - path: "test/home-assistant/**"
+      instructions: >-
+        Vitest runs these tests in Node.js, not in happy-dom. They start a new
+        Home Assistant in Docker, and use the built card there with Playwright.
+        They answer the request of the page to Open-Meteo themselves, and stop
+        every other request of the page to the internet, but not those of Home
+        Assistant itself. The click on the card picker uses "force" on purpose,
+        because Home Assistant puts another element above the name.
     - path: "scripts/**"
       instructions: >-
         Scripts for the build and the check of the documents, which run in

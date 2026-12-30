@@ -17,10 +17,12 @@ On each save, VS Code then formats the file and fixes what it can.
 It does not format AsciiDoc files, so use `npm run format` for those.
 . On a computer without Windows, install https://www.microsoft.com/edge[Microsoft Edge] for the browser tests.
 Windows already has it.
+. Optional: install https://www.docker.com/[Docker], or another program with the `docker` command, for the test in Home Assistant.
 
 == Run the checks
 
-`npm run check` runs everything, and GitHub Actions runs the same command for each push and for each pull request from a fork.
+`npm run check` runs everything except the <<home-assistant,test in Home Assistant>>.
+GitHub Actions runs the same command, and that test, for each push and for each pull request from a fork.
 The checks run at the same time, and every line starts with the name of its check.
 
 For each push and every night, GitHub Actions also runs https://github.com/hacs/action[the check of the Marketplace], which cannot run on a computer before the push.
@@ -60,7 +62,7 @@ Most tests use happy-dom, which imitates a browser but calculates no sizes and n
 The tests in `test/browser` check those in Edge and WebKit, with the font and the theme colors of Home Assistant, and use a real mouse, keyboard, and touch.
 When one fails, Vitest saves a picture of the page in `.vitest/attachments`.
 WebKit is the engine of Safari, and of the Home Assistant app on iPhones and iPads.
-The tests do not run in Safari itself, in Firefox, or in a real Home Assistant.
+The tests do not run in Safari itself, or in Firefox.
 
 `README.md` names the oldest browsers in which the card works, and no check tests the card in them.
 `scripts/build.js` has the same versions: the build rewrites most JavaScript that they cannot read, or fails.
@@ -77,6 +79,32 @@ Safari 15.4 and Firefox 98 are the oldest versions that Home Assistant itself su
 Its oldest Chrome is 67, but the card needs 85, because its file has JavaScript that older versions cannot read, such as `??=`.
 On December 29, 2026, the built card worked in Chromium 85, in Firefox 94 and 98, and in the WebKit of Playwright 1.17.1, which is about that of Safari 15.4.
 It could not load in Chromium 84 and in Firefox 87.
+
+[#home-assistant]
+== Test the card in Home Assistant
+
+`npm run test:home-assistant` builds the card, and starts a new Home Assistant in Docker with it.
+In Edge without a window, the test looks at the card on a dashboard, adds another one from the card picker, and changes and saves it in the editor.
+It also checks that the sliders of the editor show their defaults, which they do only since Home Assistant 2026.11.
+It also checks what the editor and the card need from Home Assistant: the labels, a field that the form hides, an option in a closed section, and the units.
+When the card starts to use something else that is new in Home Assistant, add it to the test: otherwise the test also passes in a version without it.
+It uses invented weather, like every other test, and removes the Home Assistant at the end.
+
+The test runs in two versions: the oldest one that the card supports, from `hacs.json`, and the newest one.
+Each of them needs more than 3 GB on the disk, and the first run downloads them.
+A later run also downloads each new `stable`, and the old one stays on the disk without a name until `docker image prune` removes it.
+To test in one version, set the environment variable `HOME_ASSISTANT_VERSION` to `oldest`, or to a tag of the image, such as `2026.12.4`, `stable`, or `beta`.
+
+When a test fails, `.vitest/home-assistant` has a picture of the page, and the log of Home Assistant.
+The names of both files start with the exact version, also for `stable`.
+On GitHub, the run has them as an artifact.
+Every night, GitHub Actions also tests the card of the `main` branch in `stable` and in `beta`, because a new Home Assistant can break the card without a change in this repository.
+Like the nightly check of the Marketplace, this run stops after 60 days without activity in the repository.
+A new version of Home Assistant can change its own way to the card picker, although the card works.
+The test then looks whether the card picker opens without the card.
+When it does not, the test skips the editor in that version, and GitHub shows a warning at the run instead of a failure.
+In the oldest version, that way never changes, so the test fails there.
+On GitHub, a failed test runs a second time, because a download can fail, or a computer can be slow.
 
 == Build
 
@@ -112,9 +140,9 @@ The Marketplace installs the card from the latest GitHub release, and uses the t
 The built file is not in Git, so `release.yml` builds it on Linux and attaches it to each release.
 The workflow also takes the version of the card from the tag, because `package.json` always has 0.0.0.
 
-. Check that the card and its editor still work on the version of Home Assistant in `hacs.json`, and raise it when they need a newer one.
-The Marketplace then offers an older release of the card to an older Home Assistant.
 . Check that the checks passed on GitHub for the commit to release.
+They include the test in the version of Home Assistant in `hacs.json`.
+When the card needs a newer one, raise it there, in `README.md`, and in <<_settings_for_the_marketplace>>: the Marketplace then offers an older release of the card to an older Home Assistant.
 . Create a release on GitHub, with a new tag on that commit.
 The tag is only the version, such as `0.9.0`, and the workflow fails for any other form, such as `v0.9.0`.
 A pre-release has a tag such as `0.9.0-beta.1`.
