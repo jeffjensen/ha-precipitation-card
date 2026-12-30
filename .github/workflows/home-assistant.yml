@@ -1,0 +1,49 @@
+# Tests the card every night in the newest Home Assistant and in the next one,
+# because each can break the card without a change in this repository. ci.yml runs
+# the same test for each push. This file is apart from it, because GitHub disables
+# a workflow with a schedule after 60 days without activity in the repository.
+name: Home Assistant
+
+on:
+  schedule:
+    # The time is in UTC. GitHub runs this only on the main branch.
+    - cron: "41 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  home-assistant:
+    name: Home Assistant (${{ matrix.version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Without a beta, both are the same version.
+        version: [stable, beta]
+    steps:
+      # A commit ID cannot be moved to other code later, but a version tag can.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The second try is for a failed download or a slow computer.
+      - run: npm run test:home-assistant || npm run test:home-assistant
+        env:
+          HOME_ASSISTANT_VERSION: ${{ matrix.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: home-assistant-${{ matrix.version }}
+          path: .vitest/home-assistant/
+          include-hidden-files: true

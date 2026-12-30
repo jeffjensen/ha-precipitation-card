@@ -29,12 +29,16 @@ npx vitest run test/precipitation-card.test.ts
 # Run only the tests in a real browser
 npm run check:browser
 
+# Test the built card in a real Home Assistant, in Docker
+npm run test:home-assistant
+
 # Run the tests whose name contains a text
 npx vitest run -t "tells the dashboard the height"
 ```
 
 - Use `npx vitest run` for a single run: `npm test` waits for file changes in a terminal.
 - `npm run check` runs every script in `package.json` whose name starts with `check:`, so a new check needs only such a name. [Develop the card](docs/development.adoc) describes each one.
+- `npm run check` leaves out `npm run test:home-assistant`, because not every computer has Docker. CI runs both.
 - The tests must cover at least 95% of `src` and `scripts/lib`.
 
 ## Architecture
@@ -51,11 +55,12 @@ npx vitest run -t "tells the dashboard the height"
 - **Units.** Amounts are in mm of water, cm of snow, and °C everywhere. Only `AmountFormat` in `src/units.ts` converts them, for display.
 - **Sample data.** `test/sample-readings.ts` has invented weather. Keep it out of `src`, so that no dashboard can show it. `test/no-network.ts` makes a test fail when it asks a real service.
 - **Browser tests.** `test/browser` checks in Edge and WebKit what happy-dom cannot: sizes, colors, and real input. `*.browser.ts` runs on a laptop with a mouse and a touchscreen, and `*.phone.ts` on a page that never has a mouse. `test/browser/dashboard.ts` has the font and the theme colors of Home Assistant.
+- **Test in Home Assistant.** `test/home-assistant` starts a new Home Assistant in Docker, in the version of `hacs.json` and in the newest one, and uses the built card there with Playwright. Only it notices when Home Assistant changes how it loads a card, lists it in the card picker, or edits it. Find elements by their role and their text, not by the names of Home Assistant's own elements, which change more often.
 - **Card type.** Dashboards use `custom:ha-precipitation-card`, but the `type` in `window.customCards` has no `custom:`, because Home Assistant adds it. Review bots report this as a mistake; it is not one.
 - **Home Assistant types.** Home Assistant publishes no package with its dashboard types, so `src/home-assistant.ts` declares the few that the card uses.
 - **Reactive properties.** Declare them with `static properties` and `declare` fields. With the ES2022 target, an ordinary class field hides the property that Lit creates, and the card does not update.
 - **Old browsers.** The card must work in the oldest browsers of `README.md`. `src/tsconfig.json` and the target in `scripts/build.js` stop most JavaScript that is too new, but nothing checks the functions of the browser and regular expressions, so look those up at MDN.
-- **Three TypeScript projects.** `tsconfig.json` covers the card and the tests, without the Node.js types. `src/tsconfig.json` checks the card again with the functions of its oldest browsers. `scripts/tsconfig.json` covers the build scripts and the tool settings, which run in Node.js. esbuild does not check types; only `npm run check:types` does.
+- **Four TypeScript projects.** `tsconfig.json` covers the card and most tests, without the Node.js types. `test/home-assistant/tsconfig.json` covers the test in Home Assistant, which runs in Node.js. `src/tsconfig.json` checks the card again with the functions of its oldest browsers. `scripts/tsconfig.json` covers the build scripts and the tool settings, which run in Node.js. esbuild does not check types; only `npm run check:types` does.
 - **AsciiDoc.** Prettier does not support it, so `scripts/check-docs.js` checks its format and converts it with Asciidoctor.
 
 ## Claude Directives
