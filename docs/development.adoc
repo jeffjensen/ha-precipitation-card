@@ -35,7 +35,7 @@ A fork skips this check, because it has no release.
 |===
 |Command |What it does
 
-|`npm run check` |Runs every check below, and builds the card.
+|`npm run check` |Runs every check below, builds the card, and takes its <<pictures,pictures>>.
 |`npm run check:format` |Checks the format of every file except AsciiDoc.
 |`npm run check:docs` |Checks the format of the AsciiDoc files, and that they convert without a warning.
 |`npm run check:lint` |Looks for likely mistakes in the code.
@@ -111,6 +111,25 @@ On GitHub, a failed test runs a second time, because a download can fail, or a c
 `npm run build` creates `dist/ha-precipitation-card.js`.
 This one file is the whole card.
 The build fails if the file needs any other file.
+
+[#pictures]
+== Take the pictures of the card
+
+`npm run pictures` takes the pictures of the card in `README.md`, in Edge and with the invented weather of the tests.
+`npm run check` does this too, so a change of the card also changes its pictures.
+
+A new picture replaces the one in `docs/images` only when it looks different.
+When Git shows a changed picture, look at it, and commit it with the change that caused it.
+If nothing should look different, the picture shows a mistake.
+A new version of Edge alone usually changes no picture.
+
+On a computer without Windows, the text looks slightly different.
+The new pictures are then in `.vitest/pictures`, which Git ignores, and those in `docs/images` stay as they are.
+After a change of the look there, ask the maintainer to take the pictures on Windows.
+GitHub Actions takes the pictures too, but only in its own copy, so an old picture never fails a run.
+
+The list of the pictures is in `test/browser/readme.pictures.ts`.
+`npm run build` does not take them, because the release and the test in Home Assistant also run it, and the pictures must not stop those.
 
 == Update the GitHub actions
 

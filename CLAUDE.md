@@ -14,7 +14,8 @@ A Home Assistant dashboard card that shows snow and rain for each of the past da
 # Install the exact tool versions of the lock file
 npm ci
 
-# Run every check and the build at the same time, as CI does on Linux and Windows
+# Run every check, the build, and the pictures at the same time, as CI does on
+# Linux and Windows
 npm run check
 
 # Fix the format of every file, AsciiDoc included
@@ -29,6 +30,9 @@ npx vitest run test/precipitation-card.test.ts
 # Run only the tests in a real browser
 npm run check:browser
 
+# Take the pictures of the README again
+npm run pictures
+
 # Test the built card in a real Home Assistant, in Docker
 npm run test:home-assistant
 
@@ -39,6 +43,7 @@ npx vitest run -t "tells the dashboard the height"
 - Use `npx vitest run` for a single run: `npm test` waits for file changes in a terminal.
 - `npm run check` runs every script in `package.json` whose name starts with `check:`, so a new check needs only such a name. [Develop the card](docs/development.adoc) describes each one.
 - `npm run check` leaves out `npm run test:home-assistant`, because not every computer has Docker. CI runs both.
+- On Windows, `npm run check` also takes the pictures in `docs/images` again, and replaces those that look different. Look at each picture that Git then shows as changed, and commit it with the change that caused it.
 - The tests must cover at least 95% of `src` and `scripts/lib`.
 
 ## Architecture

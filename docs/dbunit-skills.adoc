@@ -47,8 +47,15 @@ The first one is necessary, because the check of the documents asks Git for its 
 verify_copy.sh . <work dir> <name> \
   "git=git init -q && git add -A" \
   "install=npm ci --prefer-offline" \
-  "check=npm run check"
+  "check=npm run check" \
+  "pictures=git add -N -- docs/images && git diff --stat --exit-code -- docs/images"
 ----
+
+The last step fails when the check replaced a picture, and, because of `git add -N`, also when the commit lacks one.
+Its log names the picture.
+`npm run check` itself passes then, and the new picture is only in the copy.
+So run `npm run pictures` in the repository, look at the picture, and commit it with the change that caused it.
+Use this step only on Windows, because the pictures look different on other systems.
 
 To check each commit of a rewritten branch, install the packages in the worktree first:
 
