@@ -11,8 +11,11 @@ import type { Weather } from "./weather-loader";
 
 const KEY_FAMILY = "ha-precipitation-card:weather:";
 
-/** The number changes with the form of the data, so that no card misreads it. */
-const KEY_PREFIX = `${KEY_FAMILY}3:`;
+/**
+ * The number changes with the form and the meaning of the data, so that no card
+ * misreads it.
+ */
+const KEY_PREFIX = `${KEY_FAMILY}4:`;
 
 /** The weather of a place that no card shows any more is of no use. */
 const MAX_AGE_MS = 7 * 24 * 3_600_000;

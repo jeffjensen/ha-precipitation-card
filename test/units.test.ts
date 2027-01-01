@@ -1,11 +1,16 @@
 /**
  * Tests the display units: which ones Home Assistant asks for, and how the card
- * converts and writes an amount.
+ * converts and writes an amount or a temperature.
  */
 import { describe, expect, it } from "vitest";
 
 import type { FrontendLocale } from "../src/home-assistant";
-import { AmountFormat, resolveUnits, type Units } from "../src/units";
+import {
+  AmountFormat,
+  TemperatureFormat,
+  type Units,
+  resolveUnits,
+} from "../src/units";
 
 const ENGLISH: FrontendLocale = { language: "en", number_format: "language" };
 
@@ -134,5 +139,36 @@ describe("AmountFormat", () => {
       minimumFractionDigits: 1,
     }).format(2.5);
     expect(format.number(2.5)).toBe(expected);
+  });
+});
+
+describe("TemperatureFormat", () => {
+  it.each<[Units, number, string, string]>([
+    ["inches", 0, "32", "32°F"],
+    ["inches", 40, "104", "104°F"],
+    ["inches", -25, "-13", "-13°F"],
+    ["metric", 21.4, "21", "21°C"],
+    ["metric", -12.6, "-13", "-13°C"],
+  ])("writes for %s %f°C as %s", (units, celsius, number, withDegrees) => {
+    const format = new TemperatureFormat(units, ENGLISH);
+
+    expect(format.number(celsius)).toBe(number);
+    expect(format.withUnit(celsius)).toBe(withDegrees);
+  });
+
+  it.each<[Units, number, string]>([
+    ["metric", -0.4, "0"],
+    ["metric", -0.5, "-1"],
+    ["metric", 0.4, "0"],
+    // -0.4°F
+    ["inches", -18, "0"],
+  ])("writes for %s %f°C as %s, and never as -0", (units, celsius, number) => {
+    expect(new TemperatureFormat(units, ENGLISH).number(celsius)).toBe(number);
+  });
+
+  it("writes the digits of the user's language", () => {
+    const locale = { language: "fa", number_format: "language" };
+
+    expect(new TemperatureFormat("metric", locale).number(25)).toBe("۲۵");
   });
 });

@@ -57,7 +57,7 @@ describe("createConfigForm", () => {
       value === undefined ? [] : [[name, value]],
     );
 
-    expect(defaults).toHaveLength(11);
+    expect(defaults).toHaveLength(12);
     expect(
       parseConfig({ type: TYPE, ...Object.fromEntries(defaults) }),
     ).toEqual(parseConfig({ type: TYPE }));
@@ -106,6 +106,7 @@ describe("createConfigForm", () => {
       "Show rain",
       "Show snow",
       "Show snow as rain, and rain as snow",
+      "Show the high and the low temperature",
       "Show the summary for watering",
     ]);
   });
@@ -121,7 +122,7 @@ describe("createConfigForm", () => {
     expect(findField(OPTION.showSnow).visible).toBeUndefined();
   });
 
-  it.each([OPTION.daysBack, OPTION.daysAhead])(
+  it.each([OPTION.daysBack, OPTION.daysAhead, OPTION.showTemperatures])(
     "asks for %s only when the card shows rain or snow",
     (option) => {
       const names = fields.map(({ name }) => name);

@@ -20,12 +20,14 @@ of a dashboard, and the summary for watering on another:
 
 - Snow and rain for each of the past 10 days, and the forecast for the next 7.
   The options allow up to 30 days back and 14 days ahead.
+- The high and the low temperature of each of these days.
 - A summary for watering: the rain and melted snow of the last 7 days and the
   next 3, compared with a weekly target.
 - Free weather services that need no account and no key, with a choice between
   them. The card asks them once an hour, or less often if the options say so. It
   shows the time of the last update, and has a button to refresh at once.
-- Inches, or millimeters and centimeters, to match the units in Home Assistant.
+- Inches and °F, or millimeters, centimeters, and °C, to match the units in Home
+  Assistant.
 - A visual editor for every setting.
 
 ## Installation
@@ -76,6 +78,7 @@ The visual editor has every option. In YAML, they have these names:
 | `days_ahead`         | 0 to 14                       | 7                 | Sets the number of days of forecast after today.                      |
 | `top_chart`          | `rain` or `snow`              | `rain`            | Sets which chart is on top, and the order of the text below them.     |
 | `show_equivalents`   | `true` or `false`             | `true`            | Shows snow as rain, and rain as snow, when the card shows both.       |
+| `show_temperatures`  | `true` or `false`             | `true`            | Shows the high and the low temperature of each day.                   |
 | `show_watering`      | `true` or `false`             | `true`            | Shows the summary for watering.                                       |
 | `units`              | `auto`, `inches`, or `metric` | `auto`            | Sets the units. With `auto`, they are the units of Home Assistant.    |
 | `weekly_target`      | A number above 0              | 1 inch, or 25 mm  | Sets the rain and melted snow that the plants need in a week.         |
@@ -111,7 +114,8 @@ show_watering: false
 ```
 
 This card shows only the summary, such as for a view about the garden. Without
-rain and snow, the options for the days and for the coldest rain change nothing:
+rain and snow, the options for the days, for the temperatures, and for the
+coldest rain change nothing:
 
 ```yaml
 type: custom:ha-precipitation-card
@@ -133,6 +137,11 @@ which the chart has no room. The text for the snow of today can say "1.4 in
 (estimated) until 2 PM, 2.5 in forecast": about 1.4 inches fell before 2 PM, and
 the forecast expects 2.5 inches more by midnight. Days and hours are those of
 the location.
+
+Below the dates, **H** is the high temperature of each day, and **L** is the low
+one. They are in °F with inches, and in °C with millimeters. Those of today
+include the forecast for the rest of the day. The text below the chart has them
+too. The option `show_temperatures` turns them off in both places.
 
 Some amounts have a sign:
 
@@ -211,8 +220,8 @@ Chrome, but the card cannot load there.
 
 In Chrome before 105, Safari before 16, and Firefox before 110, the chart writes
 only its largest amount at a bar. With many days, or on a narrow card, the dates
-overlap there. The text below the chart has the date and the amounts of the
-selected day.
+and the temperatures overlap there. The text below the chart has the date, the
+amounts, and the temperatures of the selected day.
 
 An older browser can miss a time zone that got its name later, such as those of
 Ukraine and of Ciudad Juárez in Mexico, both from 2022. For a location there, the

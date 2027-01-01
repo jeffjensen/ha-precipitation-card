@@ -66,7 +66,7 @@ export function endOfObservations(now: Date): Date {
   return startOfHour(new Date(now.getTime() - OBSERVATION_DELAY_MS));
 }
 
-/** Uses the official forecast for each hour that it has. */
+/** Uses the official water and temperature for each hour that has them. */
 function mergeForecast(
   modelHours: readonly HourlyWeather[],
   officialHours: readonly HourlyWeather[],
@@ -76,10 +76,13 @@ function mergeForecast(
   );
   return modelHours.map((modelHour) => {
     const hour = official.get(modelHour.start.getTime());
-    if (!hour || hour.waterMm === null) {
+    if (!hour) {
       return modelHour;
     }
     const temperatureC = hour.temperatureC ?? modelHour.temperatureC;
+    if (hour.waterMm === null) {
+      return { ...modelHour, temperatureC };
+    }
     const kind = hour.kind ?? modelHour.kind;
     return { ...hour, temperatureC, kind };
   });

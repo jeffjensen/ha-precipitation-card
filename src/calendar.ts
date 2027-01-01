@@ -52,12 +52,10 @@ export function addDays(date: CalendarDate, count: number): CalendarDate {
 }
 
 /**
- * Returns the first moment of a day at a location.
- *
- * It searches for the moment, because a day does not always begin at 0:00:
- * some places change their clocks at midnight.
+ * Searches for the first moment of a day, because a day does not always begin
+ * at 0:00: some places change their clocks at midnight.
  */
-export function startOfDay(date: CalendarDate, timeZone: string): Date {
+function findStartOfDay(date: CalendarDate, timeZone: string): number {
   const utcMidnight = new Date(date).getTime();
   let before = -MAX_OFFSET_MINUTES;
   let start = MAX_OFFSET_MINUTES;
@@ -70,5 +68,16 @@ export function startOfDay(date: CalendarDate, timeZone: string): Date {
       start = middle;
     }
   }
-  return new Date(utcMidnight + start * MINUTE_MS);
+  return utcMidnight + start * MINUTE_MS;
+}
+
+/** The card needs the same days again and again, and the search is slow. */
+const dayStarts = new Map<string, number>();
+
+/** Returns the first moment of a day at a location. */
+export function startOfDay(date: CalendarDate, timeZone: string): Date {
+  const key = `${timeZone} ${date}`;
+  const startMs = dayStarts.get(key) ?? findStartOfDay(date, timeZone);
+  dayStarts.set(key, startMs);
+  return new Date(startMs);
 }

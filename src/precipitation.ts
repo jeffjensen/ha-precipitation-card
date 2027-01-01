@@ -14,6 +14,7 @@ export type PrecipitationKind = "rain" | "snow";
 export interface HourlyWeather {
   readonly start: Date;
   readonly waterMm: number | null;
+  /** The air temperature at `start`. */
   readonly temperatureC: number | null;
   /** What the water of the hour falls as, or `null` when nobody can tell. */
   readonly kind: PrecipitationKind | null;

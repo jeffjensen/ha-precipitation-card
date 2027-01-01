@@ -223,13 +223,14 @@ describe("PrecipitationCard location", () => {
 
 describe("PrecipitationCard size", () => {
   it.each([
-    ["everything", {}, 13],
-    ["no title", { show_title: false }, 12],
-    ["no location", { show_location: false }, 13],
-    ["no snow", { show_snow: false }, 10],
-    ["no rain", { show_rain: false }, 10],
-    ["no summary", { show_watering: false }, 11],
-    ["only rain", { show_snow: false, show_watering: false }, 8],
+    ["everything", {}, 14],
+    ["no title", { show_title: false }, 13],
+    ["no location", { show_location: false }, 14],
+    ["no snow", { show_snow: false }, 11],
+    ["no rain", { show_rain: false }, 11],
+    ["no temperatures", { show_temperatures: false }, 13],
+    ["no summary", { show_watering: false }, 12],
+    ["only rain", { show_snow: false, show_watering: false }, 9],
     ["only the summary", { show_snow: false, show_rain: false }, 5],
   ])("tells the dashboard the height for %s", (_name, options, rows) => {
     const card = new PrecipitationCard();
@@ -241,7 +242,7 @@ describe("PrecipitationCard size", () => {
   it("has a size before the dashboard configures it", () => {
     const card = new PrecipitationCard();
 
-    expect(card.getCardSize()).toBe(13);
+    expect(card.getCardSize()).toBe(14);
     expect(card.getGridOptions()).toEqual({ columns: 12, min_columns: 6 });
   });
 });
@@ -544,6 +545,116 @@ describe("PrecipitationCard chart", () => {
   });
 });
 
+describe("PrecipitationCard temperatures", () => {
+  const temperaturesOf = (card: PrecipitationCard, dayOfMonth: string) =>
+    [...findDay(card, dayOfMonth).querySelectorAll(".temperature")].map(
+      (element) => element.textContent,
+    );
+  const TITLES = ".axis .temperature";
+
+  it("shows the high and the low of each day below its date", async () => {
+    const card = await showCard();
+
+    expect(textsOf(card, TITLES)).toEqual(["H", "L"]);
+    expect(findAll(card, ".days .temperature")).toHaveLength(2 * 18);
+    const label = [...findDay(card, "18").querySelectorAll(".day-label span")];
+    const texts = label.map(({ textContent }) => textContent);
+    expect(texts).toEqual(["F", "18", "32", "25"]);
+    // Today has hours that are over, and hours of the forecast.
+    expect(temperaturesOf(card, "25")).toEqual(["30", "23"]);
+    expect(temperaturesOf(card, "28")).toEqual(["41", "34"]);
+  });
+
+  it("tells those of the chosen day below the chart", async () => {
+    const card = await showCard();
+    expect(textsOf(card, ".readout .high-and-low")).toEqual([
+      "Temp high 30°F, low 23°F",
+    ]);
+
+    findDay(card, "28").click();
+    await card.updateComplete;
+
+    expect(textsOf(card, ".readout .high-and-low")).toEqual([
+      "Temp high 41°F, low 34°F",
+    ]);
+  });
+
+  it("shows them in the units of the card", async () => {
+    const metric = await showCard({ hass: createHass("mm") });
+    const override = await showCard({ options: { units: "metric" } });
+
+    for (const card of [metric, override]) {
+      expect(temperaturesOf(card, "18")).toEqual(["0", "-4"]);
+      expect(findDay(card, "18").getAttribute("aria-label")).toContain(
+        "Temperature: high 0°C, low -4°C.",
+      );
+    }
+  });
+
+  it("can leave them out", async () => {
+    const card = await showCard({ options: { show_temperatures: false } });
+
+    expect(
+      findAll(card, ".temperature, .temperature-titles, .high-and-low"),
+    ).toEqual([]);
+    expect(findDay(card, "18").getAttribute("aria-label")).not.toContain(
+      "Temperature",
+    );
+    expect(textsOf(card, ".day-of-month")).toHaveLength(18);
+  });
+
+  it("marks those that need a wide column", async () => {
+    const observedHours = SAMPLE_READINGS.observedHours.map((hour) => ({
+      ...hour,
+      temperatureC: hour.start.getUTCHours() < 12 ? -25 : 40,
+    }));
+    const card = await showCard({
+      readings: { ...SAMPLE_READINGS, observedHours },
+    });
+
+    expect(temperaturesOf(card, "18")).toEqual(["104", "-13"]);
+    // The 10 days before today. The forecast has only two digits.
+    expect(textsOf(card, ".temperature.wide")).toHaveLength(2 * 10 + 2);
+    expect(findAll(card, ".axis .temperature.wide")).toEqual([]);
+  });
+
+  it.each([
+    ["he", "\u200e-5"],
+    ["ar-EG", "\u061c-\u0665"],
+  ])(
+    "does not count the invisible mark before a minus sign in %s",
+    async (language, label) => {
+      const readings = {
+        ...SAMPLE_READINGS,
+        observedHours: SAMPLE_READINGS.observedHours.map((hour) => ({
+          ...hour,
+          temperatureC: -5,
+        })),
+      };
+      const card = await showCard({
+        hass: createHass("mm", language),
+        readings,
+      });
+
+      expect(textsOf(card, ".days .temperature")).toContain(label);
+      expect(findAll(card, ".temperature.wide")).toEqual([]);
+    },
+  );
+
+  it("shows an unknown one with the sign of the bars", async () => {
+    const observedHours = SAMPLE_READINGS.observedHours.slice(1);
+    const card = await showCard({
+      readings: { ...SAMPLE_READINGS, observedHours },
+    });
+
+    expect(temperaturesOf(card, "15")).toEqual(["?", "?"]);
+    expect(findDay(card, "15").getAttribute("aria-label")).toContain(
+      "Temperature: unknown.",
+    );
+    expect(temperaturesOf(card, "16")).toEqual(["45", "37"]);
+  });
+});
+
 describe("PrecipitationCard details", () => {
   it("describes today until the user chooses a day", async () => {
     const card = await showCard();
@@ -560,7 +671,8 @@ describe("PrecipitationCard details", () => {
     findDay(card, "18").dispatchEvent(pointerEvent("pointerenter", "mouse"));
     await card.updateComplete;
     expect(textsOf(card, ".readout")).toEqual([
-      "Fri, Dec 18 Rain 0 in Snow 5.5 in (measured) As rain: 0.47 in",
+      "Fri, Dec 18 Rain 0 in Snow 5.5 in (measured) As rain: 0.47 in " +
+        "Temp high 32°F, low 25°F",
     ]);
     expect(textsOf(card, ".day.selected .day-of-month")).toEqual(["18"]);
 
@@ -738,7 +850,8 @@ describe("PrecipitationCard details", () => {
     ]);
     const label = findDay(card, "18").getAttribute("aria-label");
     expect(label?.replaceAll("\u00a0", " ")).toBe(
-      "Fri, Dec 18. Rain: 0 in. Snow: 5.5 in (measured). As rain: 0.47 in.",
+      "Fri, Dec 18. Rain: 0 in. Snow: 5.5 in (measured). As rain: 0.47 in. " +
+        "Temperature: high 32°F, low 25°F.",
     );
   });
 });
