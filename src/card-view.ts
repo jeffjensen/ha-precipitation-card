@@ -6,18 +6,36 @@ import { type CalendarDate, addDays, localDate } from "./calendar";
 import { type Panel, type PanelKind, createPanel } from "./chart-model";
 import type { CardOptions } from "./config";
 import { TEXT } from "./constants";
+import { type DayTemperature, temperatureOfDay } from "./daily-temperatures";
 import { dailyPrecipitation, startOfForecast } from "./daily-totals";
 import { type DayDescription, DayDescriber } from "./day-description";
 import type { HomeAssistant } from "./home-assistant";
-import type { Readings } from "./precipitation";
+import type { DayPrecipitation, Readings } from "./precipitation";
 import { writeHour } from "./time-format";
-import { AmountFormat, MM_PER_INCH, type Units, resolveUnits } from "./units";
+import {
+  AmountFormat,
+  MM_PER_INCH,
+  TemperatureFormat,
+  type Units,
+  resolveUnits,
+} from "./units";
 import {
   COMING_DAYS_AFTER_TODAY,
   PAST_DAYS_BEFORE_TODAY,
   sumWater,
 } from "./watering";
 import { type WateringSummary, summarizeWatering } from "./watering-summary";
+
+/** The high and the low of a day, as texts. */
+export interface TemperatureText {
+  /**
+   * One label for each of the temperature rows: a number without its unit, `?`,
+   * or `…` when it is on its way.
+   */
+  readonly labels: readonly string[];
+  /** Both temperatures with their unit, or why there are none. */
+  readonly description: string;
+}
 
 /** One column of the chart. */
 export interface DayColumn {
@@ -27,6 +45,8 @@ export interface DayColumn {
   readonly dayOfMonth: string;
   readonly isToday: boolean;
   readonly description: DayDescription;
+  /** `null` when the options leave it out. */
+  readonly temperature: TemperatureText | null;
 }
 
 export interface CardView {
@@ -36,6 +56,8 @@ export interface CardView {
   readonly days: readonly DayColumn[];
   /** Empty for a card that shows only the summary for watering. */
   readonly panels: readonly Panel[];
+  /** The titles of the rows below the dates. The options can leave them out. */
+  readonly temperatureRows: readonly string[];
   /** `null` when the options leave it out. */
   readonly watering: WateringSummary | null;
 }
@@ -67,6 +89,32 @@ function writeDayOfMonth(
 ): string {
   const parts = format.formatToParts(new Date(date));
   return parts.find(({ type }) => type === "day")?.value ?? "";
+}
+
+/**
+ * Writes the high and the low of a day.
+ *
+ * @param isOnItsWay whether new weather can still tell an unknown temperature
+ */
+function writeTemperature(
+  temperature: DayTemperature | null,
+  format: TemperatureFormat,
+  isOnItsWay: boolean,
+): TemperatureText {
+  if (temperature) {
+    const { highC, lowC } = temperature;
+    const high = format.withUnit(highC);
+    const low = format.withUnit(lowC);
+    return {
+      labels: [format.number(highC), format.number(lowC)],
+      description: TEXT.highAndLow(high, low),
+    };
+  }
+  const label = isOnItsWay ? TEXT.loadingLabel : TEXT.unknownLabel;
+  return {
+    labels: [label, label],
+    description: isOnItsWay ? TEXT.loadingAmount : TEXT.unknown,
+  };
 }
 
 /**
@@ -133,6 +181,14 @@ export function createCardView(
     weekday: "narrow",
     timeZone: "UTC",
   });
+  const { showTemperatures } = options;
+  const temperatureFormat = new TemperatureFormat(units, locale);
+  const temperatureOf = ({ date, hasGap }: DayPrecipitation) =>
+    writeTemperature(
+      temperatureOfDay(date, readings, forecastFrom),
+      temperatureFormat,
+      isLoading && hasGap,
+    );
   const forecastDate = localDate(forecastFrom, timeZone);
   const unreportedSince =
     forecastDate === addDays(today, -1)
@@ -155,6 +211,7 @@ export function createCardView(
       dayOfMonth: writeDayOfMonth(day.date, daysOfMonth),
       isToday: day.date === today,
       description: describer.describe(day),
+      temperature: showTemperatures ? temperatureOf(day) : null,
     })),
     panels: panelKinds(options).map((kind) => {
       const isSnow = kind === "snow";
@@ -163,6 +220,7 @@ export function createCardView(
       const equivalentFormat = showsEquivalents ? otherFormat : null;
       return createPanel(kind, days, format, equivalentFormat, isLoading);
     }),
+    temperatureRows: showTemperatures ? TEXT.temperatureRows : [],
     watering: options.showWatering ? watering : null,
   };
 }

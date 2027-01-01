@@ -184,7 +184,9 @@ describe.each(VERSIONS)("Home Assistant %s", (name) => {
   it("shows the weather on a dashboard", async () => {
     await page.goto(`${home.address}/${DASHBOARD}/0`);
 
-    await day("Rain: 12.0 mm. As snow: 12.0 cm. Snow: 0 cm.").waitFor();
+    await day(
+      "Rain: 12.0 mm. As snow: 12.0 cm. Snow: 0 cm. Temperature: high 8°C, low 8°C.",
+    ).waitFor();
     await day(
       "Rain: 0 mm. Snow: 6.0 cm (estimated). As rain: 12.0 mm.",
     ).waitFor();
@@ -255,6 +257,8 @@ describe.each(VERSIONS)("Home Assistant %s", (name) => {
 
     await page.goto(`${home.address}/${DASHBOARD}/0`);
 
-    await day("Rain: 0.47 in. As snow: 4.7 in. Snow: 0 in.").waitFor();
+    await day(
+      "Rain: 0.47 in. As snow: 4.7 in. Snow: 0 in. Temperature: high 46°F, low 46°F.",
+    ).waitFor();
   });
 });

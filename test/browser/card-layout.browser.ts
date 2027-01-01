@@ -25,15 +25,15 @@ const HOUR_MS = 3_600_000;
 const MOST_DAYS = { days_back: 30, days_ahead: 14 };
 
 /**
- * Rain and snow on every day of the longest chart, so that each column has the
- * longest usual label, such as `~14.2`.
+ * Rain and snow on every day of the longest chart, in extreme temperatures, so
+ * that each column has the longest usual labels, such as `~14.2`, 104, and -13.
  */
 function createWetReadings(): Readings {
   const start = Date.parse("2026-11-20T05:00:00Z");
   const hours = Array.from({ length: 60 * 24 }, (_, index): HourlyWeather => ({
     start: new Date(start + index * HOUR_MS),
     waterMm: 1.5 + (Math.floor(index / 24) % 5) / 10,
-    temperatureC: index % 24 < 12 ? -10 : 8,
+    temperatureC: index % 24 < 12 ? -25 : 40,
     kind: index % 24 < 12 ? "snow" : "rain",
   }));
   return {
@@ -135,10 +135,12 @@ describe("The card on a dashboard", () => {
     "most days, metric": { unit: "mm", options: MOST_DAYS },
     "right to left": { direction: "rtl" },
     "snow on top": { options: { top_chart: "snow" } },
+    "no temperatures": { options: { show_temperatures: false } },
   };
 
   // At 440, every bar has room for its number, and at 550 also for a long one.
-  it.each([215, 260, PHONE_WIDTH, 440, DESKTOP_WIDTH, 550, 1100])(
+  // Without the temperatures, 440 and 550 are enough.
+  it.each([215, 260, 320, PHONE_WIDTH, 440, DESKTOP_WIDTH, 550, 1100])(
     "keeps its texts apart and inside at a width of %i pixels",
     async (width) => {
       const problems: string[] = [];
@@ -190,6 +192,7 @@ describe("The card on a dashboard", () => {
     { show_title: false },
     { show_location: false },
     { show_title: false, show_location: false },
+    { show_temperatures: false },
     { show_snow: false },
     { show_snow: false, show_watering: false },
     { show_snow: false, show_rain: false },
@@ -309,6 +312,70 @@ describe("The bars", () => {
   });
 });
 
+describe("The temperatures", () => {
+  it("are at the height of their titles", async () => {
+    const card = await placeCard({ width: DESKTOP_WIDTH });
+    const topsOf = (selector: string) =>
+      findAll(card, selector).map(
+        (element) => element.getBoundingClientRect().top,
+      );
+    const [high, low] = topsOf(".axis .temperature");
+
+    expect(low).toBeGreaterThan(high ?? 0);
+    for (const [index, top] of topsOf(".days .temperature").entries()) {
+      expect(top).toBeCloseTo((index % 2 === 0 ? high : low) ?? 0);
+    }
+  });
+
+  it.each([215, 260, 320, PHONE_WIDTH])(
+    "stay away from their titles in the first column at %i pixels",
+    async (width) => {
+      // The first of these days shows its date in the narrowest columns too.
+      const options = { days_back: 27, days_ahead: 14 };
+      const readings = WET_READINGS;
+      const card = await placeCard({ width, options, readings });
+
+      const problems = findLayoutProblems(card);
+      expect(problems.filter((text) => /"[HL]"/.test(text))).toEqual([]);
+    },
+  );
+
+  it.each(["in", "mm"] as const)(
+    "take no width from the bars with %s",
+    async (unit) => {
+      const setup = { width: DESKTOP_WIDTH, unit };
+      const options = { show_temperatures: false };
+      const shown = await placeCard(setup);
+      const hidden = await placeCard({ ...setup, options });
+      const widthOfDays = (card: PrecipitationCard) =>
+        findOne(card, ".days").getBoundingClientRect().width;
+
+      expect(widthOfDays(shown)).toBe(widthOfDays(hidden));
+    },
+  );
+
+  it("have the minus sign before the digits on a right-to-left page", async () => {
+    const readings = WET_READINGS;
+    const direction = "rtl";
+    const card = await placeCard({ width: DESKTOP_WIDTH, readings, direction });
+    const low = ".days .temperature:last-child";
+
+    expect(findOne(card, low).textContent).toBe("-13");
+    expect(leftOf(card, low, "-")).toBeLessThan(leftOf(card, low, "13"));
+  });
+
+  it("leave no empty rows when the options turn them off", async () => {
+    const options = { show_temperatures: false };
+    const shown = await placeCard({ width: DESKTOP_WIDTH });
+    const hidden = await placeCard({ width: DESKTOP_WIDTH, options });
+    const heightOfChart = (card: PrecipitationCard) =>
+      heightOf(findOne(card, ".chart"));
+
+    // Two lines of 14 pixels.
+    expect(heightOfChart(shown) - heightOfChart(hidden)).toBeCloseTo(28);
+  });
+});
+
 describe("A narrow card", () => {
   const LARGEST = ["5.5", "0.50"];
   const LARGEST_AS_OTHER = ["0.47", "5.0"];
@@ -344,6 +411,29 @@ describe("A narrow card", () => {
     const EVERY_NINTH = ["28", "7", "16", "25", "3"];
     expect(visibleTexts(few, ".day-of-month")).toEqual(EVERY_THIRD);
     expect(visibleTexts(many, ".day-of-month")).toEqual(EVERY_NINTH);
+  });
+
+  it("shows every temperature with two digits on a phone", async () => {
+    const card = await placeCard({ width: PHONE_WIDTH });
+    expect(visibleTexts(card, ".days .temperature")).toHaveLength(2 * 18);
+  });
+
+  it("leaves out temperatures that have no room", async () => {
+    const shownAt = async (setup: CardSetup) => {
+      const card = await placeCard(setup);
+      return visibleTexts(card, ".days .temperature");
+    };
+    const extreme = { readings: WET_READINGS };
+    const EVERY_THIRD = Array.from({ length: 6 }, () => ["104", "-13"]).flat();
+    const EVERY_NINTH = EVERY_THIRD.slice(0, 2 * 5);
+
+    expect(await shownAt({ width: 260 })).toHaveLength(2 * 6);
+    expect(await shownAt({ ...extreme, width: PHONE_WIDTH })).toEqual(
+      EVERY_THIRD,
+    );
+    expect(await shownAt({ ...extreme, width: 440 })).toHaveLength(2 * 18);
+    const many = { ...extreme, options: MOST_DAYS };
+    expect(await shownAt({ ...many, width: 320 })).toEqual(EVERY_NINTH);
   });
 
   it("leaves out snow as rain when the title has no room for it", async () => {

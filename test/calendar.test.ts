@@ -44,8 +44,9 @@ describe("localDate and startOfDay in another browser", () => {
 
     const evening = new Date("2026-12-25T03:00:00Z");
     expect(localDate(evening, MARQUETTE)).toBe("2026-12-24");
-    expect(startOfDay("2026-12-25", MARQUETTE).toISOString()).toBe(
-      "2026-12-25T05:00:00.000Z",
+    // No other test uses this day, because the card remembers the start of one.
+    expect(startOfDay("2026-12-19", MARQUETTE).toISOString()).toBe(
+      "2026-12-19T05:00:00.000Z",
     );
   });
 });
@@ -62,6 +63,10 @@ describe("addDays", () => {
 });
 
 describe("startOfDay", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it.each([
     ["2026-12-25", MARQUETTE, "2026-12-25T05:00:00.000Z"],
     ["2026-07-04", MARQUETTE, "2026-07-04T04:00:00.000Z"],
@@ -84,5 +89,15 @@ describe("startOfDay", () => {
     const start = startOfDay("2026-09-06", "America/Santiago");
 
     expect(start.toISOString()).toBe("2026-09-06T04:00:00.000Z");
+  });
+
+  it("searches only once for the first moment of a day", () => {
+    const search = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+    const start = startOfDay("2026-12-20", MARQUETTE);
+    expect(search).toHaveBeenCalled();
+    search.mockClear();
+
+    expect(startOfDay("2026-12-20", MARQUETTE)).toEqual(start);
+    expect(search).not.toHaveBeenCalled();
   });
 });

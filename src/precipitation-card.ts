@@ -42,6 +42,7 @@ const ROWS_OF_DETAILS = 2;
 const ROWS_OF_CREDITS = 2;
 const ROWS_OF_SNOW = 3;
 const ROWS_OF_RAIN = 3;
+const ROWS_OF_TEMPERATURES = 1;
 const ROWS_OF_WATERING = 2;
 
 /**
@@ -144,6 +145,7 @@ export class PrecipitationCard extends LitElement {
         color: var(--secondary-text-color);
       }
 
+      /* The temperatures have no color, so their mark is only an empty place. */
       .mark {
         flex: none;
         width: 10px;
@@ -273,14 +275,18 @@ export class PrecipitationCard extends LitElement {
       title = DEFAULT_TITLE,
       showSnow = true,
       showRain = true,
+      showTemperatures = true,
       showWatering = true,
     } = this.options ?? {};
     const titleRows = title === null ? 0 : ROWS_OF_TITLE;
     const snowRows = showSnow ? ROWS_OF_SNOW : 0;
     const rainRows = showRain ? ROWS_OF_RAIN : 0;
-    const detailRows = showSnow || showRain ? ROWS_OF_DETAILS : 0;
+    const showsChart = showSnow || showRain;
+    const detailRows = showsChart ? ROWS_OF_DETAILS : 0;
+    const showsTemperatures = showsChart && showTemperatures;
+    const temperatureRows = showsTemperatures ? ROWS_OF_TEMPERATURES : 0;
     const wateringRows = showWatering ? ROWS_OF_WATERING : 0;
-    const chartRows = snowRows + rainRows + detailRows;
+    const chartRows = snowRows + rainRows + temperatureRows + detailRows;
     return titleRows + chartRows + wateringRows + ROWS_OF_CREDITS;
   }
 
@@ -488,7 +494,7 @@ export class PrecipitationCard extends LitElement {
     if (!day) {
       return nothing;
     }
-    const { description } = day;
+    const { description, temperature } = day;
     const renderAmount = (kind: PanelKind) => {
       const equivalent = description.equivalents[kind];
       return html`
@@ -509,6 +515,17 @@ export class PrecipitationCard extends LitElement {
     return html`
       <div class="title">${description.title}</div>
       ${view.panels.map(({ kind }) => renderAmount(kind))}
+      ${
+        temperature === null
+          ? nothing
+          : html`
+              <div class="line high-and-low">
+                <span class="mark"></span>
+                <span class="name">${TEXT.temperature}</span>
+                <span>${temperature.description}</span>
+              </div>
+            `
+      }
     `;
   }
 

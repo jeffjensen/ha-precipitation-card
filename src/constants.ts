@@ -31,6 +31,7 @@ export const OPTION = {
   showRain: "show_rain",
   topChart: "top_chart",
   showEquivalents: "show_equivalents",
+  showTemperatures: "show_temperatures",
   showWatering: "show_watering",
   units: "units",
   weeklyTarget: "weekly_target",
@@ -73,6 +74,7 @@ export const EDITOR_TEXT = {
     [OPTION.showRain]: "Show rain",
     [OPTION.topChart]: "On top",
     [OPTION.showEquivalents]: "Show snow as rain, and rain as snow",
+    [OPTION.showTemperatures]: "Show the high and the low temperature",
     [OPTION.showWatering]: "Show the summary for watering",
     [OPTION.units]: "Units",
     [OPTION.weeklyTargetUnit]: "Unit of the weekly target",
@@ -123,8 +125,8 @@ export const EDITOR_TEXT = {
   },
   units: {
     auto: "Same as Home Assistant",
-    inches: "Inches",
-    metric: "Millimeters of rain and centimeters of snow",
+    inches: "Inches and Fahrenheit",
+    metric: "Millimeters of rain, centimeters of snow, and Celsius",
   },
   topCharts: { rain: "Rain", snow: "Snow" },
   targetUnits: { in: "Inches", mm: "Millimeters" },
@@ -167,6 +169,12 @@ export const TEXT = {
   asOther: { snow: "as rain", rain: "as snow" },
   equivalentTitle: (asOther: string, unit: string) =>
     `below: ${asOther} (${unit})`,
+  /** The rows below the dates. The text below the chart says what they mean. */
+  temperatureRows: ["H", "L"],
+  /** As long as the names of the rain and the snow. */
+  temperature: "Temp",
+  temperatureForScreenReaders: "Temperature",
+  highAndLow: (high: string, low: string) => `high ${high}, low ${low}`,
   keyFell: "Fell",
   keyForecast: "Forecast",
   keyEstimated: "~ Estimated",

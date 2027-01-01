@@ -350,12 +350,16 @@ describe("The weather of the card", () => {
 
     // The observations end at 13:00 of the day before, and it is 9:00.
     expect(textOf(card, ".day.today .value")).toBe("…");
+    expect(textOf(card, ".day.today .temperature")).toBe("…");
+    expect(textOf(card, ".readout .high-and-low")).toBe("Temp loading…");
     expect(textOf(card, ".readout .rain")).toMatch(/^Rain loading…, /);
     expect(textOf(card, ".verdict")).toBe("Loading new weather…");
 
     fail(new RequestError("No answer", null));
     await settle(card);
     expect(textOf(card, ".day.today .value")).toBe("?");
+    expect(textOf(card, ".day.today .temperature")).toBe("?");
+    expect(textOf(card, ".readout .high-and-low")).toBe("Temp unknown");
     expect(textOf(card, ".readout .rain")).toMatch(/^Rain unknown until 7 AM/);
     expect(textOf(card, ".verdict")).toMatch(/^Cannot compare /);
   });

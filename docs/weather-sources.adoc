@@ -22,14 +22,18 @@ The browser asks them directly, and none of them needs an account or a key.
 |Open-Meteo
 
 |Rain or snow
-|National Weather Service in its forecast, or else Open-Meteo
+|National Weather Service for the water that it forecasts, or else Open-Meteo
 |Open-Meteo
 
 |Name of the nearest town
 |National Weather Service
 |None
 
-|Temperature and time zone
+|Temperature
+|National Weather Service in its forecast, or else Open-Meteo
+|Open-Meteo
+
+|Time zone
 |https://open-meteo.com/[Open-Meteo]
 |Open-Meteo
 |===
@@ -70,7 +74,7 @@ The options of the card can turn off each service of the United States:
 |===
 
 The card does not ask a service that is turned off, so the service does not learn the place.
-Open-Meteo is always on, because the temperature and the time zone come from it.
+Open-Meteo is always on, because the time zone and the temperatures of the past days come from it.
 Outside the United States, the options change nothing.
 
 In the comparisons below, the services of the United States were closer to the measured amounts than Open-Meteo or an estimate.
@@ -100,7 +104,7 @@ It uses what the services themselves say:
 
 * The forecast of the National Weather Service names what falls.
 Ice pellets count as snow, and freezing rain counts as rain.
-* Open-Meteo tells it for the hours that are over, for the forecast after that of the National Weather Service, and for an hour for which that service names nothing, or both.
+* Open-Meteo tells it for the hours that are over, for the hours without an amount of water from the National Weather Service, and for an hour for which that service names nothing, or both.
 Near freezing, Open-Meteo often has rain and snow in the same hour.
 The one with more water then counts for the whole hour.
 All water that is not snow counts as rain, because some models of Open-Meteo have the snow of showers in the amount of the showers too.
@@ -347,6 +351,17 @@ A snow report changes how the water of a day divides into rain and snow, but not
 A card that shows only the summary for watering therefore ignores `coldest_rain` and `coldest_rain_unit`, and does not say when ACIS does not answer.
 It still asks ACIS, so that it shares the answers with a card that has the same location and services.
 With `snow_source: estimate`, it does not ask ACIS, and shows the same amounts.
+
+=== High and low temperature
+
+The high and the low of a day are the highest and the lowest of its hourly temperatures.
+Between two full hours, it can be a little warmer or colder.
+Outside the United States, the forecast for more than 3 days ahead can miss more, because the European model then has a value only for every 3 or 6 hours.
+At 12 airports on January 1, 2027, the high or the low of 30 of 132 such days was more than 2°F (1.1°C) away from the daily one of Open-Meteo itself, and at most 6.5°F (3.6°C).
+For the hours that are over, the temperatures come from the weather model of Open-Meteo, and not from a station, so a thermometer at the place can show others.
+A day is the time from 0:00:00 to 23:59:59 at the place, for the temperatures and for the hourly water, so the temperature at midnight counts only for the day that begins then.
+Only the water of Iowa State and the snow reports can have other hours, because they are totals of a whole day.
+When the temperature of an hour is unknown, the high and the low of its day are unknown too.
 
 == What to know about the data
 

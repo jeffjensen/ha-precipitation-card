@@ -1,11 +1,14 @@
 /**
- * The display units. The card stores water in millimeters and snow in
- * centimeters, and converts an amount only when it shows it.
+ * The display units. The card stores water in millimeters, snow in centimeters,
+ * and temperatures in °C, and converts a value only when it shows it.
  */
 import type { FrontendLocale } from "./home-assistant";
 import { numberLocale } from "./number-locale";
 
-/** Inches for everything, or millimeters of water and centimeters of snow. */
+/**
+ * Inches for everything, and °F, or millimeters of water, centimeters of snow,
+ * and °C. Home Assistant has the same two sets.
+ */
 export type Units = "inches" | "metric";
 
 /** The card's setting: `auto` follows Home Assistant. */
@@ -125,5 +128,34 @@ export class AmountFormat {
   /** Writes a value of the axis, which is already in the display unit. */
   axisValue(value: number): string {
     return this.#axisValues.format(value);
+  }
+}
+
+/** Converts and writes the temperatures for one user, in whole degrees. */
+export class TemperatureFormat {
+  readonly unit: string;
+  readonly #isFahrenheit: boolean;
+  readonly #degrees: Intl.NumberFormat;
+
+  constructor(units: Units, locale: FrontendLocale) {
+    this.#isFahrenheit = units === "inches";
+    this.unit = this.#isFahrenheit ? "°F" : "°C";
+    this.#degrees = new Intl.NumberFormat(numberLocale(locale), {
+      maximumFractionDigits: 0,
+      useGrouping: false,
+    });
+  }
+
+  /** Writes a temperature without its unit, such as `34`. */
+  number(celsius: number): string {
+    const degrees = this.#isFahrenheit ? (celsius * 9) / 5 + 32 : celsius;
+    // Otherwise, the format writes a temperature just below 0 as `-0`.
+    const isZero = Math.abs(degrees) < 0.5;
+    return this.#degrees.format(isZero ? 0 : degrees);
+  }
+
+  /** Writes a temperature with its unit, such as `34°F`. */
+  withUnit(celsius: number): string {
+    return `${this.number(celsius)}${this.unit}`;
   }
 }

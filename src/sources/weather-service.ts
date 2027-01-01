@@ -52,7 +52,10 @@ const DURATION = /^P(?:(\d+)D)?(?:T(\d+)H)?$/;
 export interface OfficialForecast {
   /** The nearest town, such as `Buffalo, NY`, or `null`. */
   readonly town: string | null;
-  /** The hours for which the service forecasts an amount of water. */
+  /**
+   * The hours for which the service forecasts the water or the temperature. It
+   * often has the temperature of more days than the water.
+   */
   readonly hours: readonly HourlyWeather[];
 }
 
@@ -161,18 +164,23 @@ export async function loadOfficialForecast({
   const grid = readObject(asObject(gridJson, "of a forecast"), "properties");
 
   const water = readAmounts(grid, "quantitativePrecipitation", "wmoUnit:mm");
+  const waterAt = valuesByHour(
+    water.map((entry) => ({
+      ...entry,
+      // The value is the water of all its hours together.
+      value: entry.value === null ? null : entry.value / entry.hours,
+    })),
+  );
   const temperatureAt = valuesByHour(
     readAmounts(grid, "temperature", "wmoUnit:degC"),
   );
   const kindAt = readKinds(grid);
-  const hours = water.flatMap((entry) =>
-    hoursOf(entry).map((time): HourlyWeather => ({
-      start: new Date(time),
-      // The value is the water of all its hours together.
-      waterMm: entry.value === null ? null : entry.value / entry.hours,
-      temperatureC: temperatureAt.get(time) ?? null,
-      kind: kindAt.get(time) ?? null,
-    })),
-  );
+  const times = new Set([...waterAt.keys(), ...temperatureAt.keys()]);
+  const hours = [...times].map((time): HourlyWeather => ({
+    start: new Date(time),
+    waterMm: waterAt.get(time) ?? null,
+    temperatureC: temperatureAt.get(time) ?? null,
+    kind: kindAt.get(time) ?? null,
+  }));
   return { town: readTown(office), hours };
 }

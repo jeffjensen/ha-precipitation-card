@@ -198,6 +198,7 @@ export function createConfigForm(): ConfigForm {
         selector: createDropdown(TOP_CHARTS, EDITOR_TEXT.topCharts),
       },
       { ...createSwitch(OPTION.showEquivalents), visible: showsBoth },
+      { ...createSwitch(OPTION.showTemperatures), visible: [SHOWS_CHART] },
       createSwitch(OPTION.showWatering),
       {
         name: OPTION.units,

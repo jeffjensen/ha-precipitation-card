@@ -90,7 +90,7 @@ describe("loadModelWeather", () => {
       latitude: "42.94",
       longitude: "-78.73",
       hourly: "precipitation,snowfall,temperature_2m,wet_bulb_temperature_2m",
-      past_days: "30",
+      past_days: "31",
       forecast_days: "16",
       models: "best_match,ecmwf_ifs",
       timezone: "auto",
@@ -99,7 +99,7 @@ describe("loadModelWeather", () => {
     expect(requestedUrls(fetchMock)).toHaveLength(1);
   });
 
-  it("counts each amount for the hour before its time", async () => {
+  it("counts water for the hour before its time, and a temperature for the one after", async () => {
     answerRequests(() => json(ANSWER));
 
     const { timeZone, hours } = await loadModelWeather(BUFFALO);
@@ -109,19 +109,19 @@ describe("loadModelWeather", () => {
       {
         start: new Date("2026-12-25T04:00:00Z"),
         waterMm: 0.3,
-        temperatureC: 2.4,
+        temperatureC: null,
         kind: "snow",
       },
       {
         start: new Date("2026-12-25T05:00:00Z"),
         waterMm: 0.8,
-        temperatureC: 0.9,
+        temperatureC: 2.4,
         kind: "rain",
       },
       {
         start: new Date("2026-12-25T06:00:00Z"),
         waterMm: null,
-        temperatureC: null,
+        temperatureC: 0.9,
         kind: null,
       },
     ]);
@@ -291,7 +291,8 @@ describe("loadModelWeather", () => {
       "asks again after the error %i for both models",
       async (status) => {
         const warn = vi.spyOn(console, "warn").mockReturnValue();
-        const hourly = { time: [1798174800], ...RAIN_BELOW_FREEZING };
+        const time = [1798174800, 1798178400];
+        const hourly = { time, ...RAIN_BELOW_FREEZING };
         const fetchMock = answerRequests((url) =>
           url.searchParams.get("models") === "best_match"
             ? json({ ...FAR_AWAY, hourly_units: UNITS, hourly })
@@ -301,7 +302,8 @@ describe("loadModelWeather", () => {
         const { hours } = await loadModelWeather(BUFFALO);
 
         expect(hours).toMatchObject([
-          { waterMm: 1, temperatureC: 0.5, kind: "snow" },
+          { waterMm: 1, temperatureC: null, kind: "snow" },
+          { waterMm: null, temperatureC: 0.5, kind: null },
         ]);
         expect(requestedUrls(fetchMock)).toHaveLength(2);
         expect(warn).toHaveBeenCalledOnce();

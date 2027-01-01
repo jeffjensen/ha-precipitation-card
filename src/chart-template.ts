@@ -1,7 +1,7 @@
 /**
  * Draws the chart: one column for each day, with a panel for the rain and one
- * for the snow. Each column is a button, so that a mouse, a finger, and the
- * keyboard can all choose a day.
+ * for the snow, the date, and the temperatures. Each column is a button, so that
+ * a mouse, a finger, and the keyboard can all choose a day.
  */
 import { type TemplateResult, css, html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
@@ -38,7 +38,9 @@ export const chartStyles = css`
   }
 
   .axis {
+    display: flex;
     flex: none;
+    flex-direction: column;
     font-variant-numeric: tabular-nums;
     text-align: end;
   }
@@ -212,6 +214,20 @@ export const chartStyles = css`
     background: var(--primary-color);
   }
 
+  .temperature {
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  /* The rows are at the bottom of the chart, and the dates have no title. */
+  .temperature-titles {
+    display: flex;
+    flex-direction: column;
+    margin-top: auto;
+    padding-bottom: 4px;
+    padding-inline-end: 6px;
+  }
+
   /* A column shows a value, or its date, only where there is room. */
   @container (min-width: 21px) {
     .value:not(.wide),
@@ -232,8 +248,23 @@ export const chartStyles = css`
     }
   }
 
+  /* Three characters, such as those of 104 or -12, need more room than a date. */
+  @container (max-width: 18px) {
+    .day-label.minor .temperature.wide {
+      visibility: hidden;
+    }
+  }
+
   @container (max-width: 14px) {
     .day:not(.today) .day-label.minor {
+      visibility: hidden;
+    }
+  }
+
+  /* In the first column, they would reach the title of the row. */
+  @container (max-width: 6px) {
+    .day:first-child .temperature.wide,
+    .day-label:not(.major) .temperature.wide {
       visibility: hidden;
     }
   }
@@ -280,6 +311,12 @@ const WIDE_DATE_STEP = 9;
 /** A longer label, such as `~14.4`, needs a wider column. */
 const SHORT_LABEL_LENGTH = 4;
 
+/** A temperature with more characters is wider than the date above it. */
+const SHORT_TEMPERATURE_LENGTH = 2;
+
+/** Hebrew, Arabic, and Persian put an invisible mark before a minus sign. */
+const DIRECTION_MARKS = /[\u061c\u200e\u200f]/g;
+
 function isWide(label: string): boolean {
   return label.length > SHORT_LABEL_LENGTH;
 }
@@ -317,14 +354,30 @@ function renderEquivalent({ equivalentLabel, isLargest }: Bar): TemplateResult {
   </div>`;
 }
 
+function renderTemperature(label: string): TemplateResult {
+  const visibleText = label.replace(DIRECTION_MARKS, "");
+  const classes = classMap({
+    temperature: true,
+    wide: visibleText.length > SHORT_TEMPERATURE_LENGTH,
+  });
+  // Without its own direction, a right-to-left page shows -13 as 13-.
+  return html`<span class=${classes}><bdi>${label}</bdi></span>`;
+}
+
 function describeDay(day: DayColumn, kinds: readonly PanelKind[]): string {
-  const { title, equivalents } = day.description;
+  const { description, temperature } = day;
+  const { title, equivalents } = description;
   const amounts = kinds.flatMap((kind) => {
-    const amount = TEXT.amountLabel(TEXT[kind], day.description[kind]);
+    const amount = TEXT.amountLabel(TEXT[kind], description[kind]);
     const equivalent = equivalents[kind];
     return equivalent === null ? [amount] : [amount, equivalent];
   });
-  return TEXT.dayLabel(title, amounts);
+  if (temperature === null) {
+    return TEXT.dayLabel(title, amounts);
+  }
+  const name = TEXT.temperatureForScreenReaders;
+  const highAndLow = TEXT.amountLabel(name, temperature.description);
+  return TEXT.dayLabel(title, [...amounts, highAndLow]);
 }
 
 /**
@@ -398,6 +451,12 @@ function renderAxis(panel: Panel): TemplateResult {
   `;
 }
 
+function renderTemperatureTitles(titles: readonly string[]): TemplateResult {
+  return html`<div class="temperature-titles">
+    ${titles.map((title) => html`<span class="temperature">${title}</span>`)}
+  </div>`;
+}
+
 function renderKeys(panels: readonly Panel[]): TemplateResult {
   const hasEstimates = panels.some((panel) => panel.hasEstimates);
   return html`
@@ -421,7 +480,7 @@ function renderKeys(panels: readonly Panel[]): TemplateResult {
  * @param selected the date of the day that the card describes
  */
 export function renderChart(
-  { days, panels }: CardView,
+  { days, panels, temperatureRows }: CardView,
   selected: CalendarDate,
   selectDay: SelectDay,
 ): TemplateResult {
@@ -470,6 +529,7 @@ export function renderChart(
         <div class=${labelClasses}>
           <span>${day.weekday}</span>
           <span class="day-of-month">${day.dayOfMonth}</span>
+          ${day.temperature?.labels.map(renderTemperature)}
         </div>
       </button>
     `;
@@ -477,7 +537,14 @@ export function renderChart(
 
   return html`
     <div class="chart" role="group" aria-label=${TEXT.chart}>
-      <div class="axis" aria-hidden="true">${panels.map(renderAxis)}</div>
+      <div class="axis" aria-hidden="true">
+        ${panels.map(renderAxis)}
+        ${
+          temperatureRows.length === 0
+            ? nothing
+            : renderTemperatureTitles(temperatureRows)
+        }
+      </div>
       <div
         class="days"
         @pointerleave=${(event: PointerEvent) => {

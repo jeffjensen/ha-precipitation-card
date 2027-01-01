@@ -80,12 +80,16 @@ function createAddress(
   // Today counts as a day of the forecast, and the last hour of a day is in the
   // data of the next day.
   const forecastDays = DAYS_AHEAD.max + 2;
+  // The service begins its list at midnight by the clock of today. After the
+  // clocks go back, the oldest day began an hour earlier, so the card asks for
+  // one more day.
+  const pastDays = DAYS_BACK.max + 1;
   url.search = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
     hourly: Object.keys(UNIT_OF_VALUE).join(","),
     models: models.join(","),
-    past_days: String(DAYS_BACK.max),
+    past_days: String(pastDays),
     forecast_days: String(forecastDays),
     timezone: "auto",
     timeformat: "unixtime",
@@ -290,7 +294,9 @@ export async function loadModelWeather(
       // The amount is what fell in the hour before the time.
       start: new Date(end.getTime() - HOUR_MS),
       waterMm: water[index] ?? null,
-      temperatureC: temperatures[index] ?? null,
+      // The temperature is that of the time itself, so the one at the start of
+      // the hour is an entry earlier. A day then has those of 0:00 to 23:00.
+      temperatureC: temperatures[index - 1] ?? null,
       kind: decideKind(
         kinds[index] ?? null,
         secondKinds[index] ?? null,

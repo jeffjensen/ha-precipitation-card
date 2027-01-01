@@ -24,7 +24,7 @@ const WATER = {
 
 const TEMPERATURE = {
   uom: "wmoUnit:degC",
-  values: [{ validTime: "2026-12-26T07:00:00+00:00/PT3H", value: 3 }],
+  values: [{ validTime: "2026-12-26T08:00:00+00:00/PT2H", value: 3 }],
 };
 
 const GRID = {
@@ -93,6 +93,24 @@ describe("loadOfficialForecast", () => {
     ]);
   });
 
+  it("has the hours that have only a temperature", async () => {
+    const validTime = "2026-12-26T10:00:00+00:00/PT2H";
+    const values = [...TEMPERATURE.values, { validTime, value: -4 }];
+    answerWith({ ...GRID, temperature: { ...TEMPERATURE, values } });
+
+    const { hours } = await loadOfficialForecast(BUFFALO);
+
+    expect(hours.map(({ temperatureC }) => temperatureC)).toEqual([
+      3, 3, -4, -4,
+    ]);
+    expect(hours.at(-1)).toEqual({
+      start: new Date("2026-12-26T11:00:00Z"),
+      waterMm: null,
+      temperatureC: -4,
+      kind: null,
+    });
+  });
+
   async function kindWith(...types: (string | null)[]) {
     const value = types.map((weather) => ({ coverage: "likely", weather }));
     const validTime = "2026-12-26T08:00:00+00:00/PT1H";
@@ -102,6 +120,7 @@ describe("loadOfficialForecast", () => {
         ...WATER,
         values: [{ validTime, value: 3 }],
       },
+      temperature: { ...TEMPERATURE, values: [{ validTime, value: 3 }] },
       weather: { values: [{ validTime, value }] },
     });
     const { hours } = await loadOfficialForecast(BUFFALO);

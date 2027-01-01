@@ -31,13 +31,13 @@ export interface DayRange {
 }
 
 /** A time from `start` up to, but not including, `end`. */
-interface Period {
+export interface Period {
   readonly start: number;
   readonly end: number;
 }
 
 /** The part of an hour that is inside a period, from 0 to 1. */
-function shareInside(period: Period, hour: HourlyWeather): number {
+export function shareInside(period: Period, hour: HourlyWeather): number {
   const hourStart = hour.start.getTime();
   const start = Math.max(period.start, hourStart);
   const end = Math.min(period.end, hourStart + HOUR_MS);

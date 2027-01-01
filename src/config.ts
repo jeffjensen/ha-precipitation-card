@@ -55,6 +55,8 @@ export interface CardOptions {
   readonly topChart: TopChart;
   /** Whether to show snow as rain, and rain as snow, when it shows both. */
   readonly showEquivalents: boolean;
+  /** Whether to show the high and the low temperature of each day. */
+  readonly showTemperatures: boolean;
   /** Whether to show the summary for watering. */
   readonly showWatering: boolean;
   readonly units: UnitsSetting;
@@ -305,6 +307,7 @@ export function parseConfig(config: unknown): CardOptions {
       TOP_CHARTS,
     ),
     showEquivalents: readBoolean(config, OPTION.showEquivalents),
+    showTemperatures: readBoolean(config, OPTION.showTemperatures),
     showWatering,
     units: readChoice(
       config[OPTION.units] ?? "auto",

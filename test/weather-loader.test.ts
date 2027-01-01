@@ -56,7 +56,8 @@ function createSources(timeZone = "America/New_York") {
         town: "Cheektowaga, NY",
         hours: [
           hour("2026-12-26T16:00:00Z", 20, null),
-          hour("2026-12-26T17:00:00Z", null, 9),
+          hour("2026-12-26T17:00:00Z", null, 9, "rain"),
+          hour("2026-12-26T18:00:00Z", null, null),
         ],
       }),
     ),
@@ -136,8 +137,9 @@ describe("WeatherLoader in the lower 48 states", () => {
           // The official amount, with the temperature and the kind that it does
           // not have.
           hour("2026-12-26T16:00:00Z", 20, -2),
-          // Hours without an official amount.
-          MODEL_HOURS[2],
+          // Only the official temperature, because the kind belongs to the water,
+          // and then an official hour without any value.
+          hour("2026-12-26T17:00:00Z", 3, 9),
           MODEL_HOURS[3],
         ],
       },
